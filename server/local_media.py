@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 import subprocess
@@ -821,24 +822,33 @@ def run_beat_detect(media_path: str, sensitivity: float = 1.35, min_gap_sec: flo
     }
 
 
-def _measure_volume_peak(media_path: str, in_sec=None, out_sec=None):
-    cmd = ["ffmpeg", "-hide_banner", "-nostats"]
-    if in_sec is not None and out_sec is not None:
-        dur = float(out_sec) - float(in_sec)
-        if dur > 0.05:
-            cmd += ["-ss", f"{max(0.0, float(in_sec)):.3f}", "-t", f"{dur:.3f}"]
-    cmd += ["-i", str(media_path), "-vn", "-af", "volumedetect", "-f", "null", "-"]
-    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    stderr = proc.stderr or ""
-    m_max = re.search(r"max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", stderr)
-    m_mean = re.search(r"mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", stderr)
-    max_db = float(m_max.group(1)) if m_max else None
-    mean_db = float(m_mean.group(1)) if m_mean else None
-    return max_db, mean_db
+def _compute_peak_bins_100ms(media_path: str):
+    """Decode audio once via FFmpeg and compute peak dB per 0.10s bin (vectorized NumPy)."""
+    audio = _decode_audio_16k_f32(str(media_path), speech_clean=False)
+    if audio is None or len(audio) == 0:
+        return None
+    bin_sz = 1600  # 0.10s at 16 kHz
+    n_bins = len(audio) // bin_sz
+    if n_bins <= 0:
+        pk = float(np.max(np.abs(audio)))
+        db = float(20.0 * math.log10(max(pk, 1e-6)))
+        return np.array([db], dtype=np.float32)
+    trimmed = audio[: n_bins * bin_sz].reshape(n_bins, bin_sz)
+    peaks = np.max(np.abs(trimmed), axis=1)
+    # Include tail samples if significant
+    if len(audio) > n_bins * bin_sz:
+        tail_pk = float(np.max(np.abs(audio[n_bins * bin_sz :])))
+        peaks = np.append(peaks, tail_pk)
+    bin_db = (20.0 * np.log10(np.maximum(peaks, 1e-6))).astype(np.float32)
+    return bin_db
 
 
 def run_audio_peak_check(spec_json_path: str):
-    """Measure max_volume / mean_volume (dB) for timeline clips via FFmpeg volumedetect (0-Token)."""
+    """Smart 0-Token Audio Peak Ceiling planner:
+    - Scans each unique media file once in 0.10s bins (fast even for 1-hour clips & 400+ cuts)
+    - If a clip only spikes in sporadic moments (<65% of clip): emits smooth Volume Keyframes ONLY around peaks
+    - If most of the clip exceeds ceiling (>=65% or <1.2s clip): lowers whole-clip Volume cleanly
+    """
     if not spec_json_path or not os.path.exists(spec_json_path):
         return {"ok": False, "error": f"ไม่พบไฟล์รายการคลิป: {spec_json_path}"}
     try:
@@ -848,65 +858,162 @@ def run_audio_peak_check(spec_json_path: str):
         return {"ok": False, "error": f"อ่านรายการคลิปไม่สำเร็จ: {e}"}
 
     clips = spec.get("clips") or []
+    target_db = float(spec.get("targetDb", -6.0))
     if not clips:
         return {"ok": False, "error": "ไม่มีคลิปเสียงสำหรับตรวจระดับเสียง"}
 
-    per_clip_mode = len(clips) <= 20
-    results = []
-    cache = {}
+    unique_paths = []
+    seen = set()
+    for c in clips:
+        mp = str(c.get("mediaPath") or "")
+        if mp and mp not in seen and os.path.exists(mp):
+            seen.add(mp)
+            unique_paths.append(mp)
 
-    if per_clip_mode:
-        total = len(clips)
-        for idx, c in enumerate(clips):
-            pct = min(96, int(10 + 86 * (idx / max(1, total))))
-            emit_progress(pct, f"กำลังวัดยอดเสียงคลิป {idx + 1}/{total}...")
-            mp = str(c.get("mediaPath") or "")
-            if not mp or not os.path.exists(mp):
-                continue
-            in_s = c.get("inSec")
-            out_s = c.get("outSec")
-            key = (mp, round(float(in_s), 2) if in_s is not None else None, round(float(out_s), 2) if out_s is not None else None)
-            if key not in cache:
-                cache[key] = _measure_volume_peak(mp, in_s, out_s)
-            max_db, mean_db = cache[key]
-            results.append({
+    if not unique_paths:
+        return {"ok": False, "error": "ไม่พบไฟล์สื่อจริงของคลิปเสียงบนเครื่อง"}
+
+    bins_by_path = {}
+    total_u = len(unique_paths)
+    for idx, mp in enumerate(unique_paths):
+        pct = min(82, int(10 + 72 * (idx / max(1, total_u))))
+        emit_progress(pct, f"กำลังวิเคราะห์คลื่นเสียงไฟล์ {idx + 1}/{total_u} ({os.path.basename(mp)})...")
+        bins_by_path[mp] = _compute_peak_bins_100ms(mp)
+
+    emit_progress(88, f"กำลังวางแผนคุมเสียงไม่เกิน {target_db:g} dB ({len(clips)} คลิป)...")
+
+    plans = []
+    safe_count = 0
+    keyframed_clips = 0
+    keyframe_regions_total = 0
+    whole_clip_count = 0
+    max_peak_before = None
+    max_drop_db = 0.0
+
+    for c in clips:
+        mp = str(c.get("mediaPath") or "")
+        bin_db = bins_by_path.get(mp)
+        if bin_db is None or len(bin_db) == 0:
+            continue
+
+        in_sec = max(0.0, float(c.get("inSec") or 0.0))
+        out_sec = float(c.get("outSec") or 0.0)
+        if out_sec <= in_sec:
+            out_sec = len(bin_db) * 0.1
+        cur_vol = float(c.get("currentVolumeDb") or 0.0)
+
+        i0 = max(0, min(len(bin_db) - 1, int(math.floor(in_sec * 10.0))))
+        i1 = max(i0 + 1, min(len(bin_db), int(math.ceil(out_sec * 10.0))))
+        seg = bin_db[i0:i1]
+        if len(seg) == 0:
+            continue
+
+        eff = seg + cur_vol
+        eff_max = float(np.max(eff))
+        if max_peak_before is None or eff_max > max_peak_before:
+            max_peak_before = round(eff_max, 2)
+
+        if eff_max <= target_db + 0.15:
+            safe_count += 1
+            continue
+
+        over_mask = eff > (target_db + 0.15)
+        over_ratio = float(np.mean(over_mask))
+        clip_dur = (i1 - i0) * 0.1
+
+        # Find contiguous over-threshold regions & merge gaps <= 0.6s (6 bins)
+        regions = []
+        in_reg = False
+        reg_s = 0
+        for bi, flag in enumerate(over_mask):
+            if flag and not in_reg:
+                in_reg = True
+                reg_s = bi
+            elif not flag and in_reg:
+                in_reg = False
+                regions.append([reg_s, bi])
+        if in_reg:
+            regions.append([reg_s, len(over_mask)])
+
+        merged = []
+        for r in regions:
+            if merged and (r[0] - merged[-1][1]) <= 6:
+                merged[-1][1] = r[1]
+            else:
+                merged.append([r[0], r[1]])
+
+        drop_this = max(0.0, eff_max - target_db)
+        if drop_this > max_drop_db:
+            max_drop_db = drop_this
+
+        # Decide: Keyframe Ducking (sporadic spikes) vs Whole-Clip Volume (mostly over ceiling or tiny clip)
+        if over_ratio >= 0.65 or clip_dur <= 1.2 or len(merged) == 0 or len(merged) > 120:
+            new_vol = round(cur_vol + (target_db - eff_max), 2)
+            whole_clip_count += 1
+            plans.append({
                 "trackIndex": c.get("trackIndex", 0),
                 "clipIndex": c.get("clipIndex", 0),
                 "name": c.get("name", ""),
-                "sourceMaxDb": max_db,
-                "sourceMeanDb": mean_db,
+                "mode": "clip_volume",
+                "newVolumeDb": new_vol,
+                "effectivePeak": round(eff_max, 2),
             })
-    else:
-        unique_paths = []
-        seen = set()
-        for c in clips:
-            mp = str(c.get("mediaPath") or "")
-            if mp and mp not in seen and os.path.exists(mp):
-                seen.add(mp)
-                unique_paths.append(mp)
-        total_u = max(1, len(unique_paths))
-        for idx, mp in enumerate(unique_paths):
-            pct = min(96, int(10 + 86 * (idx / total_u)))
-            emit_progress(pct, f"กำลังวัดยอดเสียงไฟล์ {idx + 1}/{total_u} ({os.path.basename(mp)})...")
-            cache[mp] = _measure_volume_peak(mp)
-        for c in clips:
-            mp = str(c.get("mediaPath") or "")
-            if mp in cache:
-                max_db, mean_db = cache[mp]
-                results.append({
-                    "trackIndex": c.get("trackIndex", 0),
-                    "clipIndex": c.get("clipIndex", 0),
-                    "name": c.get("name", ""),
-                    "sourceMaxDb": max_db,
-                    "sourceMeanDb": mean_db,
-                })
+        else:
+            ramp = 0.08
+            raw_kfs = []
+            # Anchor clip start at baseline volume so volume before first spike stays exact
+            raw_kfs.append((round(in_sec, 3), round(cur_vol, 2)))
+            for rs, re_idx in merged:
+                reg_peak = float(np.max(eff[rs:re_idx]))
+                duck_vol = round(cur_vol + (target_db - reg_peak), 2)
+                st_t = max(in_sec, round(in_sec + rs * 0.1, 3))
+                en_t = min(out_sec, round(in_sec + re_idx * 0.1, 3))
+                pre_t = max(in_sec, round(st_t - ramp, 3))
+                post_t = min(out_sec, round(en_t + ramp, 3))
+                if pre_t > in_sec + 0.02:
+                    raw_kfs.append((pre_t, round(cur_vol, 2)))
+                raw_kfs.append((st_t, duck_vol))
+                if en_t > st_t + 0.03:
+                    raw_kfs.append((en_t, duck_vol))
+                if post_t < out_sec - 0.02:
+                    raw_kfs.append((post_t, round(cur_vol, 2)))
+            raw_kfs.append((round(out_sec, 3), round(cur_vol, 2)))
 
-    emit_progress(100, f"วัดยอดเสียงเสร็จสิ้น ({len(results)} คลิป)")
+            # Sort and deduplicate timestamps within 0.02s (keep lower volume on collision for safety)
+            raw_kfs.sort(key=lambda x: x[0])
+            clean_kfs = []
+            for t_val, db_val in raw_kfs:
+                if clean_kfs and abs(t_val - clean_kfs[-1]["timeSec"]) < 0.025:
+                    if db_val < clean_kfs[-1]["volumeDb"]:
+                        clean_kfs[-1]["volumeDb"] = db_val
+                else:
+                    clean_kfs.append({"timeSec": t_val, "volumeDb": db_val})
+
+            keyframed_clips += 1
+            keyframe_regions_total += len(merged)
+            plans.append({
+                "trackIndex": c.get("trackIndex", 0),
+                "clipIndex": c.get("clipIndex", 0),
+                "name": c.get("name", ""),
+                "mode": "keyframes",
+                "baseVolumeDb": round(cur_vol, 2),
+                "regionCount": len(merged),
+                "keyframes": clean_kfs,
+                "effectivePeak": round(eff_max, 2),
+            })
+
+    emit_progress(100, "วางแผนคุมเสียงเสร็จสิ้น")
     return {
         "ok": True,
-        "mode": "per_clip" if per_clip_mode else "per_file",
-        "count": len(results),
-        "results": results,
+        "targetDb": target_db,
+        "totalClips": len(clips),
+        "safeCount": safe_count,
+        "keyframedClips": keyframed_clips,
+        "keyframeRegions": keyframe_regions_total,
+        "wholeClipCount": whole_clip_count,
+        "maxPeakBefore": max_peak_before,
+        "maxDropDb": round(max_drop_db, 2),
+        "plans": plans,
     }
 
 

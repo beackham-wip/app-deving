@@ -1989,7 +1989,16 @@ function quickGetAudioClipsForPeakCheck() {
                             for (var p = 0; p < comp.properties.numItems; p++) {
                                 var prop = comp.properties[p];
                                 if (String(prop.displayName) === "Level") {
-                                    var cur = Number(prop.getValue());
+                                    var cur = 0.17782794;
+                                    try {
+                                        if (prop.isTimeVarying && prop.isTimeVarying() && clip.inPoint && prop.getValueAtTime) {
+                                            cur = Number(prop.getValueAtTime(clip.inPoint));
+                                        } else {
+                                            cur = Number(prop.getValue());
+                                        }
+                                    } catch (eVol) {
+                                        cur = Number(prop.getValue());
+                                    }
                                     if (cur <= 0.00001) {
                                         currentVolumeDb = -96.0;
                                     } else {
@@ -2041,42 +2050,91 @@ function quickApplyAudioPeakCeiling(payloadJson) {
             return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
         }
         var data = JSON.parse(payloadJson);
-        var adjustments = data.adjustments || [];
+        var plans = data.plans || [];
         var seq = proj.activeSequence;
         var REF_0DB = 0.17782794;
-        var updated = 0;
+        var TICKS_PER_SEC = 254016000000;
+        var updatedClips = 0;
+        var keyframedClips = 0;
+        var wholeClips = 0;
+        var totalKeyframes = 0;
 
-        for (var i = 0; i < adjustments.length; i++) {
-            var adj = adjustments[i];
-            var ti = parseInt(adj.trackIndex, 10);
-            var ci = parseInt(adj.clipIndex, 10);
+        for (var i = 0; i < plans.length; i++) {
+            var pl = plans[i];
+            var ti = parseInt(pl.trackIndex, 10);
+            var ci = parseInt(pl.clipIndex, 10);
             if (isNaN(ti) || isNaN(ci) || ti < 0 || ti >= seq.audioTracks.numTracks) continue;
             var track = seq.audioTracks[ti];
             if (!track || ci < 0 || ci >= track.clips.numItems) continue;
             var clip = track.clips[ci];
             if (!clip || !clip.components) continue;
 
-            var targetVolDb = Number(adj.newVolumeDb);
-            if (isNaN(targetVolDb)) continue;
-            var nextVal = Math.max(0.0, Math.min(1.0, REF_0DB * Math.pow(10, targetVolDb / 20)));
-
+            var levelProp = null;
             for (var compI = 0; compI < clip.components.numItems; compI++) {
                 var comp = clip.components[compI];
                 if (String(comp.displayName) === "Volume" && comp.properties) {
                     for (var p = 0; p < comp.properties.numItems; p++) {
-                        var prop = comp.properties[p];
-                        if (String(prop.displayName) === "Level") {
-                            prop.setValue(nextVal, true);
-                            updated++;
+                        if (String(comp.properties[p].displayName) === "Level") {
+                            levelProp = comp.properties[p];
                             break;
                         }
                     }
                     break;
                 }
             }
+            if (!levelProp) continue;
+
+            if (pl.mode === "keyframes" && pl.keyframes && pl.keyframes.length > 0) {
+                try {
+                    if (levelProp.isTimeVarying && levelProp.isTimeVarying() && clip.inPoint && clip.outPoint && levelProp.removeKeyRange) {
+                        try { levelProp.removeKeyRange(clip.inPoint, clip.outPoint, 1); } catch (eClr) {}
+                    }
+                    levelProp.setTimeVarying(true);
+                    var addedHere = 0;
+                    for (var k = 0; k < pl.keyframes.length; k++) {
+                        var kf = pl.keyframes[k];
+                        var t = new Time();
+                        t.ticks = String(Math.round(Number(kf.timeSec) * TICKS_PER_SEC));
+                        var amp = Math.max(0.0, Math.min(1.0, REF_0DB * Math.pow(10, Number(kf.volumeDb) / 20)));
+                        try { levelProp.addKey(t); } catch (eAdd) {}
+                        try {
+                            levelProp.setValueAtKey(t, amp, 1);
+                            addedHere++;
+                        } catch (eSet1) {
+                            try {
+                                levelProp.setValueAtTime(t, amp, 1);
+                                addedHere++;
+                            } catch (eSet2) {}
+                        }
+                    }
+                    if (addedHere > 0) {
+                        updatedClips++;
+                        keyframedClips++;
+                        totalKeyframes += addedHere;
+                    }
+                } catch (eKf) {}
+            } else if (pl.mode === "clip_volume") {
+                var targetVolDb = Number(pl.newVolumeDb);
+                if (isNaN(targetVolDb)) continue;
+                var nextVal = Math.max(0.0, Math.min(1.0, REF_0DB * Math.pow(10, targetVolDb / 20)));
+                try {
+                    if (levelProp.isTimeVarying && levelProp.isTimeVarying()) {
+                        levelProp.setTimeVarying(false);
+                    }
+                } catch (eTv) {}
+                levelProp.setValue(nextVal, true);
+                updatedClips++;
+                wholeClips++;
+            }
         }
 
-        return JSON.stringify({ ok: true, updated: updated });
+        return JSON.stringify({
+            ok: true,
+            updated: updatedClips,
+            keyframedClips: keyframedClips,
+            wholeClips: wholeClips,
+            totalKeyframes: totalKeyframes
+        });
     } catch (err) {
         return JSON.stringify({ ok: false, message: "ปรับเพดานเสียงไม่สำเร็จ: " + String(err) });
     }

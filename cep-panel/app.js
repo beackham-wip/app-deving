@@ -140,7 +140,7 @@
     const finalTitle = `${prefix} ${title || (errorText ? errorText.slice(0, 60) : "ฟีดแบกจากผู้ใช้งาน")}`.trim();
 
     const envLines = [
-      `- **App:** Antigravity Agent Chat v2.0.2 (Premiere Pro CEP)`,
+      `- **App:** Antigravity Agent Chat v2.1.0 (Premiere Pro CEP)`,
       `- **Premiere Context:** ${premiereContextText ? premiereContextText.textContent : "unknown"}`,
       `- **Platform:** ${navigator.platform || "Windows"}`,
     ];
@@ -1482,86 +1482,57 @@
           msgUI.setError((listRes && listRes.message) || "ไม่พบคลิปเสียงบน Timeline");
           return;
         }
-        msgUI.addTool(`FFmpeg วัดยอดเสียงจริง (${listRes.clips.length} คลิป • เพดาน ${targetDb} dB)`);
-        msgUI.startProgress(`กำลังวัดระดับเสียงสูงสุด (${listRes.clips.length} คลิป)...`, { pollLocal: true });
+        msgUI.addTool(`วิเคราะห์คลื่นเสียงละเอียด (${listRes.clips.length} คลิป • เพดาน ${targetDb} dB)`);
+        msgUI.startProgress(`กำลังสแกนยอดเสียงราย 0.1 วิ (${listRes.clips.length} คลิป)...`, { pollLocal: true });
         const res = await fetch(`${BRIDGE_URL}/local/audio_peaks`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ clips: listRes.clips }),
+          body: JSON.stringify({ clips: listRes.clips, targetDb }),
         });
         const pData = await res.json();
         if (!pData || !pData.ok) {
-          msgUI.setError((pData && pData.error) || "วัดยอดเสียงไม่สำเร็จ");
+          msgUI.setError((pData && pData.error) || "วิเคราะห์ยอดเสียงไม่สำเร็จ");
           return;
         }
 
-        const clipLookup = new Map();
-        for (const c of listRes.clips) {
-          clipLookup.set(`${c.trackIndex}:${c.clipIndex}`, c);
-        }
-
-        const adjustments = [];
-        let maxPeakBefore = null;
-        let maxDropDb = 0;
-        let safeCount = 0;
-        let highDynamicRange = false;
-
-        for (const r of (pData.results || [])) {
-          if (r.sourceMaxDb === null || r.sourceMaxDb === undefined) continue;
-          const orig = clipLookup.get(`${r.trackIndex}:${r.clipIndex}`);
-          if (!orig) continue;
-          const curVolDb = Number(orig.currentVolumeDb || 0);
-          const effectivePeak = Math.round((Number(r.sourceMaxDb) + curVolDb) * 100) / 100;
-          if (maxPeakBefore === null || effectivePeak > maxPeakBefore) {
-            maxPeakBefore = effectivePeak;
-          }
-          if (r.sourceMeanDb !== null && r.sourceMeanDb !== undefined && (r.sourceMaxDb - r.sourceMeanDb) > 20) {
-            highDynamicRange = true;
-          }
-          if (effectivePeak > targetDb + 0.05) {
-            const deltaDb = Math.round((targetDb - effectivePeak) * 100) / 100;
-            const newVolDb = Math.round((curVolDb + deltaDb) * 100) / 100;
-            if (Math.abs(deltaDb) > maxDropDb) maxDropDb = Math.abs(deltaDb);
-            adjustments.push({
-              trackIndex: r.trackIndex,
-              clipIndex: r.clipIndex,
-              name: r.name,
-              effectivePeak,
-              deltaDb,
-              newVolumeDb: newVolDb,
-            });
-          } else {
-            safeCount++;
-          }
-        }
-
+        const plans = Array.isArray(pData.plans) ? pData.plans : [];
         const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
-        if (!adjustments.length) {
-          const peakTxt = maxPeakBefore !== null ? ` (ยอดสูงสุด **${maxPeakBefore} dB**)` : "";
+        if (!plans.length) {
+          const peakTxt = pData.maxPeakBefore !== null && pData.maxPeakBefore !== undefined
+            ? ` (ยอดสูงสุด **${pData.maxPeakBefore} dB**)`
+            : "";
           msgUI.appendToken(
             `✅ เสียงทุกคลิป (${listRes.scopeLabel} • ${listRes.clips.length} คลิป) อยู่ในเกณฑ์ไม่เกิน **${targetDb} dB** แล้ว${peakTxt}\n` +
-            `ไม่ต้องปรับลดเพิ่มเติมครับ *(เปลี่ยนเพดาน dB ได้ที่ปุ่ม ⚙ มุมขวาบน)*`
+            `ไม่ต้องปรับลดเพิ่มเติมครับ`
           );
-          msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Audio Peak Check)`, true);
+          msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Smart Audio Ceiling)`, true);
         } else {
-          msgUI.updateProgress(`กำลังลดระดับเสียง ${adjustments.length} คลิป ไม่ให้เกิน ${targetDb} dB...`, 95);
+          msgUI.updateProgress(`กำลังคุมเสียง ${plans.length} คลิป ไม่ให้เกิน ${targetDb} dB...`, 94);
           const applyRes = await evalExtendScriptJson(
-            `quickApplyAudioPeakCeiling(${JSON.stringify(JSON.stringify({ adjustments }))})`
+            `quickApplyAudioPeakCeiling(${JSON.stringify(JSON.stringify({ plans }))})`
           );
           if (!applyRes || !applyRes.ok) {
             msgUI.setError((applyRes && applyRes.message) || "ปรับระดับเสียงไม่สำเร็จ");
             return;
           }
-          const tip = highDynamicRange
-            ? `\n💡 *หมายเหตุ: คลิปนี้มีบางช่วงดังโดดกว่าเสียงพูดปกติค่อนข้างมาก หากฟังแล้วเบาลงสามารถเพิ่มความดังได้ใน Audio Track Mixer → Hard Limiter (-6 dB)*`
+          const lines = [
+            `🎚️ **คุมเสียงไม่เกิน ${targetDb} dB เสร็จแล้ว!** (${listRes.scopeLabel})`,
+          ];
+          if (applyRes.keyframedClips > 0) {
+            lines.push(`• 🎯 **กดเฉพาะจุดที่เกิน (Auto Keyframe):** ${applyRes.keyframedClips} คลิป (${pData.keyframeRegions || 0} จุดพีค • ส่วนอื่นเสียงดังเท่าเดิม 100%)`);
+          }
+          if (applyRes.wholeClips > 0) {
+            lines.push(`• 🎚️ **ลดทั้งคลิป (เกินเกือบตลอดคลิป):** ${applyRes.wholeClips} คลิป`);
+          }
+          if (pData.safeCount > 0) {
+            lines.push(`• ✅ **คลิปที่เสียงปกติอยู่แล้ว:** ${pData.safeCount} คลิป`);
+          }
+          const peakSummary = pData.maxPeakBefore !== null && pData.maxPeakBefore !== undefined
+            ? `ยอดสูงสุดเดิม **${pData.maxPeakBefore} dB** → **${targetDb} dB** • `
             : "";
-          msgUI.appendToken(
-            `🎚️ **คุมเสียงไม่เกิน ${targetDb} dB เรียบร้อยแล้ว!** (${listRes.scopeLabel})\n` +
-            `• ลดเสียงคลิปที่เกินสีเหลือง: **${applyRes.updated} คลิป** (ยอดสูงสุดเดิม **${maxPeakBefore} dB** → **${targetDb} dB**, ลดมากสุด -${maxDropDb.toFixed(1)} dB)\n` +
-            `• คลิปที่เสียงปกติอยู่แล้ว: **${safeCount} คลิป**\n` +
-            `*(กด Ctrl+Z ย้อนได้ • เปลี่ยนเพดาน dB ได้ที่ปุ่ม ⚙ มุมขวาบน)*${tip}`
-          );
-          msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Audio Ceiling ${targetDb} dB)`, true);
+          lines.push(`*(${peakSummary}กด Ctrl+Z ย้อนได้)*`);
+          msgUI.appendToken(lines.join("\n"));
+          msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Smart Ceiling ${targetDb} dB)`, true);
         }
       }
       refreshPremiereContext();

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ExtensionManifest Version="7.0"
   ExtensionBundleId="com.antigravity.premiere.chat"
-  ExtensionBundleVersion="2.0.2"
+  ExtensionBundleVersion="2.1.0"
   ExtensionBundleName="Antigravity Agent Chat">
 
   <ExtensionList>
-    <Extension Id="com.antigravity.premiere.chat.panel" Version="2.0.2" />
+    <Extension Id="com.antigravity.premiere.chat.panel" Version="2.1.0" />
   </ExtensionList>
 
   <ExecutionEnvironment>

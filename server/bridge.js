@@ -655,7 +655,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       tmpFile = path.join(os.tmpdir(), `agy_peaks_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.json`);
-      fs.writeFileSync(tmpFile, JSON.stringify({ clips }), "utf8");
+      fs.writeFileSync(tmpFile, JSON.stringify({ clips, targetDb: Number(body.targetDb ?? -6) }), "utf8");
       const result = await runLocalMedia(["audio_peaks", tmpFile]);
       sendJson(res, 200, result);
     } catch (e) {
