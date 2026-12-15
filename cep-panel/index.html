@@ -12,7 +12,7 @@
       <div class="brand">
         <span class="status-dot" id="statusDot" title="Checking bridge..."></span>
         <div class="brand-text">
-          <span class="brand-title">Antigravity <small style="font-weight:500;color:#8f93a0;font-size:10px;">v2.0.1</small></span>
+          <span class="brand-title">Antigravity <small style="font-weight:500;color:#8f93a0;font-size:10px;">v2.0.2</small></span>
           <span class="brand-sub" id="statusText">กำลังเชื่อมต่อ...</span>
         </div>
       </div>
@@ -92,9 +92,9 @@
         </div>
 
         <div class="toolkit-grid" data-tk-pane="audio">
-          <button class="tool-card instant-btn" data-action="localAudioCeiling">
-            <span class="tc-title" id="tkAudioCeilingTitle">🎚️ คุมเสียง -6 dB</span>
-            <span class="tc-desc">ลดคลิปที่เกินสีเหลืองอัตโนมัติ</span>
+          <button class="tool-card" data-open-drawer="audioCeiling">
+            <span class="tc-title">🎚️ คุมเสียง</span>
+            <span class="tc-desc">ตั้งค่าเพดาน dB ไม่ให้เสียงเกิน</span>
           </button>
           <button class="tool-card instant-btn" data-action="quickCleanAudioOnTimeline">
             <span class="tc-title">🧼 คลีนเสียง</span>
@@ -166,6 +166,14 @@
       </div>
     </section>
 
+    <div class="toolkit-result-bar" id="toolkitResultBar">
+      <span>📋 ผลลัพธ์ล่าสุด</span>
+      <div class="toolkit-result-actions">
+        <button class="result-bar-btn" id="toolkitResultToggleBtn" title="ย่อ/กางกล่องผลลัพธ์">▾ ซ่อน</button>
+        <button class="result-bar-btn" id="toolkitResultClearBtn" title="ปิดและล้างกล่องผลลัพธ์">✕</button>
+      </div>
+    </div>
+
     <main class="messages" id="messages">
       <div class="welcome" id="welcome">
         <div class="welcome-icon">✦</div>
@@ -179,6 +187,31 @@
         </div>
       </div>
     </main>
+
+    <!-- Audio Ceiling Drawer -->
+    <div class="pipeline-drawer preset-drawer" id="audioCeilingDrawer" hidden>
+      <div class="pipeline-header">
+        <span class="pipeline-title">🎚️ คุมระดับเสียงสูงสุด <small>(0 Token • ตั้งค่าเองได้)</small></span>
+        <button class="pipeline-close" id="audioCeilingCloseBtn" title="ปิด">✕</button>
+      </div>
+      <div class="split-input-row" style="justify-content:space-between;">
+        <span class="split-unit">เพดานเสียงสูงสุด (ไม่เกิน):</span>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <input type="number" id="audioCeilingInput" class="preset-input small" min="-24" max="-1" step="1" value="-6" />
+          <span class="split-unit">dB</span>
+        </div>
+      </div>
+      <div class="db-preset-row">
+        <button class="db-chip" data-db="-3">-3 dB</button>
+        <button class="db-chip" data-db="-6">-6 dB (สีเหลือง)</button>
+        <button class="db-chip" data-db="-9">-9 dB</button>
+        <button class="db-chip" data-db="-12">-12 dB</button>
+      </div>
+      <div class="pipeline-footer">
+        <span class="pipeline-note">ลดเฉพาะคลิปที่เกินค่าที่ตั้ง (กดซ้ำไม่ลดเบิ้ล)</span>
+        <button class="pipeline-run-btn" id="runAudioCeilingBtn">▶ เริ่มคุมเสียง</button>
+      </div>
+    </div>
 
     <!-- 1-Click GitHub Feedback Drawer -->
     <div class="pipeline-drawer preset-drawer" id="feedbackDrawer" hidden>
@@ -421,7 +454,7 @@
       </div>
 
       <div class="instant-bar tool-pane" data-pane="audio" title="คำสั่งจัดการเสียงบนเครื่อง (0 Token)">
-        <button class="instant-btn" data-action="localAudioCeiling" id="barAudioCeilingBtn">🎚️ คุมเสียง -6 dB</button>
+        <button class="instant-btn" id="audioCeilingToggleBtn" title="คุมระดับเสียงสูงสุดไม่ให้เกินค่า dB ที่ตั้งเอง (0 Token)">🎚️ คุมเสียง</button>
         <button class="instant-btn" data-action="quickCleanAudioOnTimeline">🧼 คลีนเสียง</button>
         <button class="instant-btn" data-action="quickAddAudioCrossfade">✨ Crossfade</button>
         <button class="instant-btn" data-action="localBeats">🎵 Beat Markers</button>

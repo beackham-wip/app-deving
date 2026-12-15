@@ -87,8 +87,13 @@
   const setVadMinMs = document.getElementById("setVadMinMs");
   const setBeatSens = document.getElementById("setBeatSens");
   const setAudioCeilingDb = document.getElementById("setAudioCeilingDb");
-  const tkAudioCeilingTitle = document.getElementById("tkAudioCeilingTitle");
-  const barAudioCeilingBtn = document.getElementById("barAudioCeilingBtn");
+  const audioCeilingDrawer = document.getElementById("audioCeilingDrawer");
+  const audioCeilingToggleBtn = document.getElementById("audioCeilingToggleBtn");
+  const audioCeilingCloseBtn = document.getElementById("audioCeilingCloseBtn");
+  const audioCeilingInput = document.getElementById("audioCeilingInput");
+  const runAudioCeilingBtn = document.getElementById("runAudioCeilingBtn");
+  const toolkitResultToggleBtn = document.getElementById("toolkitResultToggleBtn");
+  const toolkitResultClearBtn = document.getElementById("toolkitResultClearBtn");
   const setAutoBackup = document.getElementById("setAutoBackup");
   const setFillerWords = document.getElementById("setFillerWords");
   const searchToggleBtn = document.getElementById("searchToggleBtn");
@@ -135,7 +140,7 @@
     const finalTitle = `${prefix} ${title || (errorText ? errorText.slice(0, 60) : "ฟีดแบกจากผู้ใช้งาน")}`.trim();
 
     const envLines = [
-      `- **App:** Antigravity Agent Chat v2.0.1 (Premiere Pro CEP)`,
+      `- **App:** Antigravity Agent Chat v2.0.2 (Premiere Pro CEP)`,
       `- **Premiere Context:** ${premiereContextText ? premiereContextText.textContent : "unknown"}`,
       `- **Platform:** ${navigator.platform || "Windows"}`,
     ];
@@ -202,8 +207,7 @@
     if (setVadMinMs) setVadMinMs.value = String(s.vadMinSilenceMs);
     if (setBeatSens) setBeatSens.value = String(s.beatSensitivity);
     if (setAudioCeilingDb) setAudioCeilingDb.value = String(s.audioCeilingDb);
-    if (tkAudioCeilingTitle) tkAudioCeilingTitle.textContent = `🎚️ คุมเสียง ${s.audioCeilingDb} dB`;
-    if (barAudioCeilingBtn) barAudioCeilingBtn.textContent = `🎚️ คุมเสียง ${s.audioCeilingDb} dB`;
+    if (audioCeilingInput) audioCeilingInput.value = String(s.audioCeilingDb);
     if (setAutoBackup) setAutoBackup.checked = s.autoBackup !== false;
     if (setFillerWords) setFillerWords.value = s.fillerWords;
   }
@@ -449,6 +453,9 @@
 
   function createAssistantMessage() {
     hideWelcome();
+    document.body.classList.add("has-toolkit-result");
+    document.body.classList.remove("result-dock-hidden");
+    if (toolkitResultToggleBtn) toolkitResultToggleBtn.textContent = "▾ ซ่อน";
     const wrap = document.createElement("div");
     wrap.className = "msg assistant";
 
@@ -2160,6 +2167,8 @@
     if (takesToggleBtn) takesToggleBtn.classList.remove("active");
     if (feedbackDrawer) feedbackDrawer.hidden = true;
     if (feedbackToggleBtn) feedbackToggleBtn.classList.remove("active");
+    if (audioCeilingDrawer) audioCeilingDrawer.hidden = true;
+    if (audioCeilingToggleBtn) audioCeilingToggleBtn.classList.remove("active");
   }
 
   function renderPresetsUI() {
@@ -3286,8 +3295,70 @@
       else if (target === "search" && searchToggleBtn) searchToggleBtn.click();
       else if (target === "proof" && proofToggleBtn) proofToggleBtn.click();
       else if (target === "preset") togglePresetDrawer();
+      else if (target === "audioCeiling") toggleAudioCeilingDrawer();
     });
   });
+
+  // Toolkit Result Dock Toggle / Clear
+  if (toolkitResultToggleBtn) {
+    toolkitResultToggleBtn.addEventListener("click", () => {
+      const hiddenNow = document.body.classList.toggle("result-dock-hidden");
+      toolkitResultToggleBtn.textContent = hiddenNow ? "▴ แสดง" : "▾ ซ่อน";
+    });
+  }
+  if (toolkitResultClearBtn) {
+    toolkitResultClearBtn.addEventListener("click", () => {
+      document.body.classList.remove("has-toolkit-result", "result-dock-hidden");
+      if (toolkitResultToggleBtn) toolkitResultToggleBtn.textContent = "▾ ซ่อน";
+    });
+  }
+
+  // Audio Ceiling Drawer
+  function syncDbChipActive(dbVal) {
+    document.querySelectorAll(".db-chip").forEach((chip) => {
+      chip.classList.toggle("active", Number(chip.getAttribute("data-db")) === Number(dbVal));
+    });
+  }
+  function toggleAudioCeilingDrawer() {
+    if (!audioCeilingDrawer) return;
+    const willShow = audioCeilingDrawer.hidden;
+    closeAllDrawers();
+    audioCeilingDrawer.hidden = !willShow;
+    if (audioCeilingToggleBtn) audioCeilingToggleBtn.classList.toggle("active", willShow);
+    if (willShow && audioCeilingInput) {
+      const curDb = getEditSettings().audioCeilingDb;
+      audioCeilingInput.value = String(curDb);
+      syncDbChipActive(curDb);
+      audioCeilingInput.focus();
+    }
+  }
+  if (audioCeilingToggleBtn) audioCeilingToggleBtn.addEventListener("click", toggleAudioCeilingDrawer);
+  if (audioCeilingCloseBtn) audioCeilingCloseBtn.addEventListener("click", () => closeAllDrawers());
+  document.querySelectorAll(".db-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const val = Number(chip.getAttribute("data-db"));
+      if (audioCeilingInput && !isNaN(val)) {
+        audioCeilingInput.value = String(val);
+        syncDbChipActive(val);
+      }
+    });
+  });
+  if (audioCeilingInput) {
+    audioCeilingInput.addEventListener("input", () => syncDbChipActive(Number(audioCeilingInput.value)));
+  }
+  if (runAudioCeilingBtn) {
+    runAudioCeilingBtn.addEventListener("click", () => {
+      const raw = Number(audioCeilingInput && audioCeilingInput.value);
+      const targetDb = !isNaN(raw) ? Math.max(-24, Math.min(-1, raw)) : -6;
+      // Save user's chosen ceiling as default
+      const cur = getEditSettings();
+      cur.audioCeilingDb = targetDb;
+      try { localStorage.setItem("agy_edit_settings", JSON.stringify(cur)); } catch (_) {}
+      populateEditSettingsUI();
+      closeAllDrawers();
+      runLocalWorkflow("localAudioCeiling", `🎚️ คุมเสียง (ไม่เกิน ${targetDb} dB)`, { targetDb });
+    });
+  }
 
   // Auto-Rough Cut Pipeline Drawer
   restorePipelineOptions();
