@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Agent Chat for Adobe Premiere Pro (v2.0.0)</title>
+  <style>
+    :root {
+      --bg: #0d1016;
+      --surface: #151922;
+      --surface-2: #1d222e;
+      --border: #282f3f;
+      --text: #f0f3f9;
+      --muted: #8f9bb0;
+      --green: #3cc678;
+      --green-soft: rgba(60, 198, 120, 0.14);
+      --blue: #4e8ef7;
+      --blue-soft: rgba(78, 142, 247, 0.16);
+      --amber: #f5b041;
+      --amber-soft: rgba(245, 176, 65, 0.14);
+      --red: #f87171;
+      --gh-bg: #ffffff;
+      --gh-panel: #f6f8fa;
+      --gh-border: #d0d7de;
+      --gh-text: #1f2328;
+      --gh-muted: #656d76;
+      --gh-link: #0969da;
+      --gh-green: #1f883d;
+      --gh-green-hover: #1a7f37;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 20% 10%, #172033 0%, #0d1016 58%, #090b0f 100%);
+      color: var(--text);
+      font-family: "Segoe UI", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .deck {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .slides-stage {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 22px 40px 14px;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(12px) scale(0.992);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      overflow-y: auto;
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Bottom Nav */
+    .deck-nav {
+      height: 48px;
+      padding: 0 24px;
+      background: rgba(13, 16, 22, 0.92);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 30;
+    }
+
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+
+    .nav-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-dot {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .nav-dot:hover { color: #fff; border-color: #4a556e; }
+    .nav-dot.active {
+      background: linear-gradient(135deg, rgba(60, 198, 120, 0.22), rgba(78, 142, 247, 0.24));
+      border-color: rgba(78, 142, 247, 0.75);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .nav-controls { display: flex; gap: 7px; }
+    .nav-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .nav-btn:hover:not(:disabled) { background: #272d3d; border-color: #4f5c78; }
+    .nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* Common Header */
+    .slide-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .slide-title {
+      font-size: clamp(20px, 2.1vw, 27px);
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge.green { background: var(--green-soft); color: var(--green); border: 1px solid rgba(60,198,120,0.35); }
+    .badge.blue { background: var(--blue-soft); color: #8ec0ff; border: 1px solid rgba(78,142,247,0.35); }
+    .badge.amber { background: var(--amber-soft); color: #ffd080; border: 1px solid rgba(245,176,65,0.35); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #3cc678, #2da360);
+      color: #09170f;
+      border: none;
+      border-radius: 9px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: filter 0.15s, transform 0.1s;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-blue {
+      background: linear-gradient(135deg, #4e8ef7, #3770d4);
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-blue:hover { filter: brightness(1.1); }
+
+    /* ================= SLIDE 1: VISUAL COVER ================= */
+    .cover-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 24px;
+      max-width: 1080px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .cover-title {
+      font-size: clamp(36px, 4.8vw, 60px);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      background: linear-gradient(135deg, #ffffff 15%, #b2d7ff 58%, #79ebb0 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Architecture Visual Diagram */
+    .arch-diagram {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .arch-node {
+      background: rgba(21, 25, 34, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 22px;
+      min-width: 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.3);
+    }
+
+    .arch-node.green { border-color: rgba(60,198,120,0.45); }
+    .arch-node.blue { border-color: rgba(78,142,247,0.5); }
+    .arch-node.pr { border-color: rgba(167,139,250,0.55); background: linear-gradient(145deg, #1b1730, #151922); }
+
+    .arch-icon { font-size: 32px; line-height: 1; }
+    .arch-label { font-size: 15px; font-weight: 700; }
+    .arch-sub { font-size: 12px; color: var(--muted); }
+    .arch-op { font-size: 26px; font-weight: 800; color: #5b6782; }
+
+    .stat-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      width: 100%;
+      max-width: 920px;
+    }
+
+    .stat-pill {
+      background: rgba(21, 25, 34, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .stat-big { font-size: 22px; font-weight: 800; }
+    .stat-cap { font-size: 12px; color: var(--muted); }
+
+    /* ================= SLIDE 2: LIVE DEMO ================= */
+    .demo-columns {
+      flex: 1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 26px;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .demo-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 392px;
+      max-width: 100%;
+    }
+
+    .demo-col-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      font-size: 12.5px;
+    }
+
+    .ppro-frame {
+      width: 100%;
+      height: 552px;
+      background: #1b1c1f;
+      color: #e6e6e6;
+      border: 1px solid #33353c;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .ppro-frame.pro-frame {
+      border-color: #344a70;
+      box-shadow: 0 14px 36px rgba(25, 65, 135, 0.25);
+    }
+
+    .tool-card {
+      background: #23252b;
+      border: 1px solid #30333d;
+      border-radius: 8px;
+      padding: 8px 9px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background 0.14s, border-color 0.14s, transform 0.08s;
+      color: inherit;
+    }
+    .tool-card:hover { background: #2a2e38; border-color: rgba(60, 198, 120, 0.65); }
+    .tool-card:active { transform: scale(0.98); }
+    .tool-card-title { font-size: 11.5px; font-weight: 600; color: #eef0f6; }
+    .tool-card-desc { font-size: 10px; color: #8f93a0; line-height: 1.25; }
+
+    .pill-btn {
+      background: #23252a;
+      color: #e4e6ec;
+      border: 1px solid #30333c;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .pill-btn:hover { background: #2c303a; border-color: rgba(60, 198, 120, 0.7); }
+    .pill-btn.ai { border-color: #32425a; color: #c9dfff; }
+    .pill-btn.ai:hover { border-color: #4e8ef7; background: #243045; }
+
+    .tab-btn {
+      background: transparent;
+      color: #8f93a0;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 7px 6px;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active { color: #fff; font-weight: 600; border-bottom-color: #3cc678; }
+    .tab-btn.pro-active { color: #fff; font-weight: 600; border-bottom-color: #4e8ef7; }
+
+    .quick-cmd-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
+    .cmd-chip {
+      background: #1a1c22; color: #9fb3c8; border: 1px solid #2e3340;
+      border-radius: 999px; padding: 2px 7px; font-size: 9.5px; cursor: pointer;
+    }
+    .cmd-chip:hover { background: #252a36; color: #fff; border-color: var(--green); }
+    .cmd-chip.gimmick { border-color: rgba(245, 176, 65, 0.45); color: #ffd38a; }
+
+    .progress-track { width: 100%; height: 5px; background: #14161b; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #3cc678, #4e8ef7); transition: width 0.25s ease; }
+
+    /* ================= SLIDE 3: GITHUB GUIDED WALKTHROUGH ================= */
+    .guide-shell {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 1160px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .mode-switch {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .seg-tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .seg-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .seg-btn.active {
+      background: linear-gradient(135deg, rgba(60,198,120,0.22), rgba(78,142,247,0.22));
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(78,142,247,0.55);
+    }
+
+    .step-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .step-pill.active {
+      background: var(--green-soft);
+      border-color: var(--green);
+      color: #dfffea;
+    }
+
+    /* Browser / GitHub Light + Windows Explorer Mockup */
+    .browser-window {
+      position: relative;
+      flex: 1;
+      min-height: 440px;
+      background: var(--gh-bg);
+      color: var(--gh-text);
+      border: 1px solid var(--gh-border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 18px 44px rgba(0,0,0,0.5);
+    }
+
+    .browser-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      background: #e8ecf0;
+      border-bottom: 1px solid #d0d7de;
+      color: #1f2328;
+    }
+
+    .win-dots { display: flex; gap: 6px; }
+    .win-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+    .url-bar {
+      flex: 1;
+      background: #ffffff;
+      border: 1px solid #d0d7de;
+      border-radius: 7px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: #1f2328;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .gh-body {
+      position: relative;
+      flex: 1;
+      padding: 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #ffffff;
+      color: #1f2328;
+    }
+
+    .gh-repo-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #d8dee4;
+    }
+
+    .gh-repo-name {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--gh-link);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .gh-public-tag {
+      font-size: 11px;
+      color: var(--gh-muted);
+      border: 1px solid var(--gh-border);
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-weight: 500;
+    }
+
+    .gh-code-wrap { position: relative; }
+
+    .gh-code-btn {
+      background: var(--gh-green);
+      color: #ffffff;
+      border: 1px solid rgba(31,35,40,0.15);
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+    }
+    .gh-code-btn:hover { background: var(--gh-green-hover); }
+
+    .gh-dropdown {
+      position: absolute;
+      right: 0;
+      top: 38px;
+      width: 285px;
+      background: #ffffff;
+      border: 1px solid #d0d7de;
+      border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(31,35,40,0.18);
+      overflow: hidden;
+      z-index: 15;
+      display: none;
+      color: #1f2328;
+    }
+    .gh-dropdown.open { display: block; }
+
+    .gh-drop-item {
+      padding: 11px 14px;
+      font-size: 13px;
+      color: #1f2328;
+      border-top: 1px solid #d8dee4;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+    }
+    .gh-drop-item:hover { background: #f3f4f6; }
+
+    .gh-file-table {
+      border: 1px solid #d0d7de;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .gh-file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      border-top: 1px solid #d8dee4;
+      font-size: 13px;
+      color: #1f2328;
+    }
+    .gh-file-row:first-child { border-top: none; background: #f6f8fa; color: #656d76; font-size: 12px; }
+
+    /* Native Windows Explorer Light View */
+    .win-explorer {
+      flex: 1;
+      background: #ffffff;
+      color: #1a1a1a;
+      display: flex;
+      flex-direction: column;
+    }
+    .win-toolbar {
+      background: #f3f3f3;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 7px 14px;
+      font-size: 12px;
+      color: #444;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .win-list {
+      padding: 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .win-row {
+      display: grid;
+      grid-template-columns: 28px 1.4fr 1fr 110px;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      font-size: 13px;
+      color: #1f2328;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .win-row.head {
+      font-size: 11.5px;
+      color: #666;
+      border-bottom: 1px solid #e5e7eb;
+      border-radius: 0;
+      cursor: default;
+      padding-bottom: 6px;
+    }
+    .win-row:not(.head):hover { background: #eef5ff; border-color: #cce0ff; }
+    .win-row.selected { background: #e5f1ff; border-color: #99c2ff; font-weight: 600; }
+
+    /* Real Premiere Menu Bar Mockup */
+    .pr-mock-screen {
+      flex: 1;
+      background: #1d1e22;
+      color: #e6e6e6;
+      display: flex;
+      flex-direction: column;
+    }
+    .pr-menubar {
+      background: #232429;
+      border-bottom: 1px solid #353740;
+      padding: 5px 12px;
+      display: flex;
+      gap: 14px;
+      font-size: 12px;
+      color: #cfd3dc;
+      position: relative;
+    }
+    .pr-menu-item { padding: 2px 7px; border-radius: 4px; cursor: pointer; }
+    .pr-menu-item.active { background: #3a6df0; color: #fff; }
+    .pr-dropdown {
+      position: absolute;
+      left: 248px;
+      top: 30px;
+      width: 245px;
+      background: #2b2d33;
+      border: 1px solid #444854;
+      border-radius: 6px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.6);
+      padding: 4px 0;
+      z-index: 12;
+      font-size: 12px;
+    }
+    .pr-drop-row {
+      padding: 6px 12px;
+      display: flex;
+      justify-content: space-between;
+      color: #e0e3eb;
+      cursor: pointer;
+    }
+    .pr-drop-row.active { background: #3a6df0; color: #fff; }
+    .pr-submenu {
+      position: absolute;
+      left: 242px;
+      top: 28px;
+      width: 235px;
+      background: #2b2d33;
+      border: 1px solid #444854;
+      border-radius: 6px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.6);
+      padding: 4px 0;
+    }
+
+    /* Antigravity Shortcut Mockup */
+    .agy-chat-mock {
+      flex: 1;
+      background: #14171f;
+      color: #eef1f7;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 24px;
+      gap: 14px;
+    }
+
+    /* Pulsing Hotspot Ring */
+    .hotspot {
+      box-shadow: 0 0 0 2px #1f883d, 0 0 0 6px rgba(31,136,61,0.28) !important;
+      animation: pulseRing 1.3s infinite;
+    }
+
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 2px #1f883d, 0 0 0 4px rgba(31,136,61,0.45); }
+      70% { box-shadow: 0 0 0 2px #1f883d, 0 0 0 12px rgba(31,136,61,0); }
+      100% { box-shadow: 0 0 0 2px #1f883d, 0 0 0 4px rgba(31,136,61,0); }
+    }
+
+    /* Animated Guided Mouse Cursor + Callout (Exact Pixel Tracking) */
+    .guide-cursor {
+      position: absolute;
+      z-index: 30;
+      pointer-events: none;
+      transition: left 0.45s cubic-bezier(.22,1,.36,1), top 0.45s cubic-bezier(.22,1,.36,1);
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+      transform: translate(-3px, -2px);
+    }
+
+    .cursor-svg {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 3px 6px rgba(0,0,0,0.55));
+    }
+
+    .cursor-bubble {
+      background: #1f883d;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      border-top-left-radius: 2px;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+      margin-top: 14px;
+    }
+    .guide-cursor.flip-left { flex-direction: row-reverse; transform: translate(calc(-100% + 22px), -2px); }
+    .guide-cursor.flip-left .cursor-bubble { border-top-left-radius: 8px; border-top-right-radius: 2px; }
+
+    /* ================= SLIDE 4: FEEDBACK VISUAL FLOW ================= */
+    .flow-stage {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr auto 1.15fr;
+      gap: 20px;
+      align-items: center;
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .flow-arrow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      color: #7cb2ff;
+    }
+
+    .arrow-circle {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: var(--blue-soft);
+      border: 1px solid rgba(78,142,247,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .gh-issue-card {
+      background: #ffffff;
+      color: #1f2328;
+      border: 1px solid #d0d7de;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 16px 38px rgba(0,0,0,0.45);
+    }
+
+    .gh-issue-head {
+      background: #f6f8fa;
+      color: #1f2328;
+      padding: 10px 16px;
+      border-bottom: 1px solid #d0d7de;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .gh-issue-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #ffffff;
+    }
+
+    .gh-field {
+      background: #f6f8fa;
+      border: 1px solid #d0d7de;
+      border-radius: 7px;
+      padding: 9px 12px;
+      font-size: 13px;
+      color: #1f2328;
+    }
+
+    /* ================= SLIDE 5: LIMITATIONS & INSTALLER ================= */
+    .split-visual {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: stretch;
+      max-width: 1160px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .vis-card {
+      background: rgba(21, 25, 34, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .compare-box {
+      border-radius: 12px;
+      padding: 15px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .compare-box.pause {
+      background: rgba(248, 113, 113, 0.08);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+    .compare-box.ready {
+      background: rgba(60, 198, 120, 0.09);
+      border: 1px solid rgba(60, 198, 120, 0.4);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .feat-chip {
+      background: #1c222e;
+      border: 1px solid #2e374b;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #dde5f4;
+    }
+
+    /* Inno Setup Installer Mockup */
+    .installer-win {
+      background: #1b1f29;
+      border: 1px solid #374157;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 14px 32px rgba(0,0,0,0.45);
+      display: flex;
+      flex-direction: column;
+    }
+    .installer-titlebar {
+      background: #252b38;
+      padding: 8px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cdd6e8;
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid #323a4c;
+    }
+    .installer-body {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      min-height: 175px;
+    }
+    .installer-side {
+      background: linear-gradient(160deg, #1d3557, #163a2a);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px;
+      text-align: center;
+    }
+    .installer-main {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #343946; border-radius: 999px; }
+
+    @media (max-width: 960px) {
+      .slide { padding: 16px; }
+      .stat-strip { grid-template-columns: repeat(2, 1fr); }
+      .flow-stage { grid-template-columns: 1fr; }
+      .split-visual { grid-template-columns: 1fr; }
+      .folder-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <div class="slides-stage">
+
+      <!-- ==================== SLIDE 1: VISUAL COVER ==================== -->
+      <section class="slide active" data-slide="0">
+        <div class="cover-center">
+          <span class="badge green">✦ PUBLIC RELEASE • GITHUB TAG v2.0.0 • PREMIERE PRO 2025–2027</span>
+
+          <h1 class="cover-title">Antigravity Agent Chat<br />for Premiere Pro</h1>
+
+          <!-- Visual Architecture Diagram (Replaces text walls) -->
+          <div class="arch-diagram">
+            <div class="arch-node green">
+              <div class="arch-icon">🧰</div>
+              <div class="arch-label" style="color:var(--green);">Local Toolkit (ฟรี)</div>
+              <div class="arch-sub">GPU บนเครื่อง • 0 Token ตลอดชีพ</div>
+            </div>
+            <div class="arch-op">+</div>
+            <div class="arch-node blue">
+              <div class="arch-icon">🤖</div>
+              <div class="arch-label" style="color:#8ec0ff;">AI Agent Chat (Pro)</div>
+              <div class="arch-sub">สั่งภาษาคน • 453 MCP Tools</div>
+            </div>
+            <div class="arch-op">→</div>
+            <div class="arch-node pr">
+              <div class="arch-icon">🎬</div>
+              <div class="arch-label" style="color:#d5c4ff;">CEP Panel ตัวเดียว</div>
+              <div class="arch-sub">Auto-Detect ฟรี / Pro อัตโนมัติ</div>
+            </div>
+          </div>
+
+          <!-- 4 Crisp Visual Stats -->
+          <div class="stat-strip">
+            <div class="stat-pill">
+              <div class="stat-big" style="color:var(--green);">85–90%</div>
+              <div class="stat-cap">ใช้งานฟรี 0 Token</div>
+            </div>
+            <div class="stat-pill">
+              <div class="stat-big" style="color:#8ec0ff;">453 Tools</div>
+              <div class="stat-cap">Premiere MCP</div>
+            </div>
+            <div class="stat-pill">
+              <div class="stat-big" style="color:var(--amber);">0.1 วิ</div>
+              <div class="stat-cap">Command Router</div>
+            </div>
+            <div class="stat-pill">
+              <div class="stat-big">99_Backup</div>
+              <div class="stat-cap">ย้อนกลับ 1 คลิก</div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;">
+            <button class="btn-primary" onclick="goSlide(1)">▶ เข้าสู่ Live Demo (ฟรี vs Pro)</button>
+            <a href="https://github.com/beackham-wip/premiere-pro-agent-chat" target="_blank" rel="noreferrer"
+               style="color:#b8d4ff;text-decoration:none;background:var(--surface-2);border:1px solid #354059;padding:9px 15px;border-radius:9px;font-size:13px;font-family:ui-monospace,Consolas,monospace;">
+              🐙 beackham-wip/premiere-pro-agent-chat
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 2: LIVE DEMO (FREE VS PRO) ==================== -->
+      <section class="slide" data-slide="1">
+        <div class="slide-top" style="margin-bottom:10px;padding-bottom:8px;">
+          <h1 class="slide-title">Live Demo: 🧰 โหมดฟรี vs 🤖 โหมด Pro (กดเล่นได้ทั้ง 2 ฝั่ง)</h1>
+          <div style="display:flex;gap:8px;">
+            <span class="badge green">🧰 Free • 0 Token</span>
+            <span class="badge blue">🤖 Pro • 453 MCP Tools</span>
+          </div>
+        </div>
+
+        <div class="demo-columns">
+          <!-- LEFT: FREE TOOLKIT -->
+          <div class="demo-col">
+            <div class="demo-col-head">
+              <span style="font-weight:700;color:var(--green);">🧰 โหมดฟรี — Local Toolkit</span>
+              <span style="color:var(--muted);font-size:11px;">0 Token ตลอดชีพ • เน้นกดไว</span>
+            </div>
+
+            <div class="ppro-frame">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 11px;background:#202227;border-bottom:1px solid #2d3038;">
+                <div style="display:flex;align-items:center;gap:7px;">
+                  <span style="width:8px;height:8px;border-radius:50%;background:#3cc678;"></span>
+                  <div>
+                    <div style="font-size:12.5px;font-weight:700;line-height:1.15;">
+                      Antigravity <small style="font-weight:500;color:#8f93a0;font-size:10px;">v2.0.0</small>
+                      <span style="font-size:9.5px;font-weight:700;color:#3cc678;background:rgba(60,198,120,0.16);padding:1px 6px;border-radius:999px;margin-left:3px;">FREE</span>
+                    </div>
+                    <div style="font-size:10px;color:#8f93a0;">ep04_tax.prproj • Sequence 01</div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <button id="freeAiSwitchBtn" class="pill-btn" style="padding:3px 7px;font-size:10.5px;">💬 แชท AI</button>
+                  <button id="freeSettingsBtn" class="pill-btn" style="padding:3px 7px;">⚙</button>
+                </div>
+              </div>
+
+              <div style="padding:8px 10px 7px;background:#1d1f24;border-bottom:1px solid #2a2c33;">
+                <button id="freeHeroBtn" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid rgba(60,198,120,0.5);background:linear-gradient(135deg,rgba(60,198,120,0.22),rgba(78,142,247,0.16));color:#ecfff3;cursor:pointer;">
+                  <div style="text-align:left;">
+                    <div style="font-size:12px;font-weight:700;">🚀 ตัดหยาบอัตโนมัติ (1-Click)</div>
+                    <div style="font-size:10px;color:#bfe7cf;">VAD → ตัดเอ่อ/อ่า → DeNoise → Crossfade • 99_Backup</div>
+                  </div>
+                  <span style="font-size:11px;font-weight:700;background:#3cc678;color:#0e1d14;padding:3px 8px;border-radius:6px;">▶ รัน</span>
+                </button>
+              </div>
+
+              <div style="display:flex;background:#191a1e;border-bottom:1px solid #292b32;padding:0 6px;">
+                <button class="tab-btn active" style="flex:1;" data-free-tab="cut">✂️ ตัดต่อ</button>
+                <button class="tab-btn" style="flex:1;" data-free-tab="audio">🔊 เสียง</button>
+                <button class="tab-btn" style="flex:1;" data-free-tab="sub">💬 ซับ</button>
+                <button class="tab-btn" style="flex:1;" data-free-tab="proj">🗂️ โปรเจกต์</button>
+              </div>
+
+              <div style="flex:1;overflow-y:auto;padding:9px 10px;">
+                <div id="free-cut" class="free-pane" style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+                  <button class="tool-card" data-free-msg="🎯 Silero VAD ตัดเสียงแทรกเสร็จแล้ว (สั้นลง 42.5 วิ • สำรองใน 99_Backup)">
+                    <span class="tool-card-title">🎯 ตัดเสียงแทรก</span>
+                    <span class="tool-card-desc">Silero VAD แยกเสียงพูด</span>
+                  </button>
+                  <button class="tool-card" data-free-msg="✂️ ตัดเงียบทิ้ง 58 จุด (สั้นลง 38.2 วิ)">
+                    <span class="tool-card-title">✂️ ตัดเงียบทิ้ง</span>
+                    <span class="tool-card-desc">Jump-Cut อัตโนมัติ</span>
+                  </button>
+                  <button class="tool-card" data-free-msg="🗣️ ตัดคำติดปากไทย (เอ่อ/อ่า/แบบว่า) 14 จุด">
+                    <span class="tool-card-title">🗣️ ตัดเอ่อ/อ่า</span>
+                    <span class="tool-card-desc">คำติดปากภาษาไทย</span>
+                  </button>
+                  <button class="tool-card" data-free-msg="🔁 พบเทคพูดซ้ำ 4 ชุด • พร้อมปัก Marker หรือตัด">
+                    <span class="tool-card-title">🔁 จับเทคพูดซ้ำ</span>
+                    <span class="tool-card-desc">เหลือเฉพาะเทคสุดท้าย</span>
+                  </button>
+                  <button class="tool-card" data-free-msg="🔍 ซูมสลับคัต 100% ↔ 112% ครบทุกคัต">
+                    <span class="tool-card-title">🔍 ซูมสลับคัต</span>
+                    <span class="tool-card-desc">สลับ 100% / 112%</span>
+                  </button>
+                  <button class="tool-card" data-free-msg="🎞️ แบ่งตอนละ 15 นาที (3 ตอน) + Marker สี + Bin 06_Parts">
+                    <span class="tool-card-title">🎞️ แบ่งพาร์ท/ตอน</span>
+                    <span class="tool-card-desc">Marker + Bin 06_Parts</span>
+                  </button>
+                </div>
+
+                <div id="free-audio" class="free-pane" style="display:none;grid-template-columns:1fr 1fr;gap:7px;">
+                  <button class="tool-card" data-free-msg="🧼 ใส่ DeNoise บนแทร็ก A1 เรียบร้อย">
+                    <span class="tool-card-title">🧼 คลีนเสียง</span>
+                    <span class="tool-card-desc">DeNoise บน Timeline</span>
+                  </button>
+                  <button class="tool-card" data-free-msg="✨ ใส่ Crossfade ครบ 64 รอยต่อ (กันเสียงแป๊ะ)">
+                    <span class="tool-card-title">✨ Crossfade รอยต่อ</span>
+                    <span class="tool-card-desc">กันเสียงแป๊ะทุกรอยตัด</span>
+                  </button>
+                  <button class="tool-card" data-free-msg="🎵 ปัก Beat Marker 48 จุด (124 BPM)">
+                    <span class="tool-card-title">🎵 Beat Markers</span>
+                    <span class="tool-card-desc">จับจังหวะ BPM</span>
+                  </button>
+                  <button class="tool-card" data-free-msg="🔇 ปัก Marker สีส้มช่วงเงียบ 29 จุด">
+                    <span class="tool-card-title">🔇 หาช่วงเงียบ</span>
+                    <span class="tool-card-desc">ปักจุดเงียบไว้ตรวจ</span>
+                  </button>
+                </div>
+
+                <div id="free-sub" class="free-pane" style="display:none;grid-template-columns:1fr 1fr;gap:7px;">
+                  <button class="tool-card" data-free-msg="🔎 โหลดซับ .srt แล้ว • คลิกคำพูดเด้ง Playhead ทันที">
+                    <span class="tool-card-title">🔎 ค้นคำพูด</span>
+                    <span class="tool-card-desc">เด้ง Playhead ทันที</span>
+                  </button>
+                  <button class="tool-card" data-free-msg="✍️ แก้คำผิด .srt ชั้น 1 (คลังคำ 0 Token) 18 จุด">
+                    <span class="tool-card-title">✍️ ตรวจคำผิด .srt</span>
+                    <span class="tool-card-desc">ชั้น 1 คลังคำ 0 Token</span>
+                  </button>
+                </div>
+
+                <div id="free-proj" class="free-pane" style="display:none;grid-template-columns:1fr 1fr;gap:7px;">
+                  <button class="tool-card" data-free-msg="📂 ใช้ Preset 'ติวภาษี': ดูดสเปก + สร้าง Bin + Import Intro/Logo ใน 1 คลิก">
+                    <span class="tool-card-title">📂 Preset งานเดิม</span>
+                    <span class="tool-card-desc">สเปก + Bin + Intro/Logo</span>
+                  </button>
+                  <button class="tool-card" data-free-msg="🗂️ จัดไฟล์เข้า Bin มาตรฐานเรียบร้อย">
+                    <span class="tool-card-title">🗂️ จัดไฟล์เข้า Bin</span>
+                    <span class="tool-card-desc">แยกประเภทอัตโนมัติ</span>
+                  </button>
+                  <button class="tool-card" data-free-msg="🔍 ไม่พบไฟล์ Offline พร้อม Export">
+                    <span class="tool-card-title">🔍 เช็ก Offline</span>
+                    <span class="tool-card-desc">ตรวจไฟล์หายก่อน Export</span>
+                  </button>
+                  <button class="tool-card" data-free-msg="💾 บันทึกโปรเจกต์เรียบร้อย">
+                    <span class="tool-card-title">💾 เซฟโปรเจกต์</span>
+                    <span class="tool-card-desc">บันทึกทันที</span>
+                  </button>
+                </div>
+              </div>
+
+              <div style="margin:0 10px 7px;padding:7px 10px;background:#20232b;border:1px solid #313746;border-radius:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span id="freeStatusTitle" style="font-size:10px;color:#3cc678;font-weight:700;">⚡ ผลลัพธ์ล่าสุด (0 Token)</span>
+                  <button id="freeUndoBtn" style="background:rgba(255,255,255,0.07);color:#d7e7ff;border:1px solid #3c465a;border-radius:5px;padding:2px 7px;font-size:10px;cursor:pointer;">↩️ ย้อนกลับก่อนตัด</button>
+                </div>
+                <div id="freeStatus" style="font-size:11px;color:#dce0ea;margin-top:4px;line-height:1.35;">
+                  กดปุ่ม <strong>🚀 ตัดหยาบอัตโนมัติ</strong> หรือลองคำสั่งด่วนด้านล่างได้เลย
+                </div>
+                <div id="freeProgressWrap" style="display:none;">
+                  <div class="progress-track"><div id="freeProgressFill" class="progress-fill"></div></div>
+                  <div id="freeEtaText" style="font-size:9.5px;color:#93c5fd;margin-top:3px;display:flex;justify-content:space-between;"></div>
+                </div>
+              </div>
+
+              <div style="padding:7px 10px;background:#22242a;border-top:1px solid #2e313a;">
+                <div style="display:flex;align-items:center;gap:6px;background:#18191d;border:1px solid #353844;border-radius:8px;padding:4px 6px 4px 9px;">
+                  <span style="font-size:12px;color:#3cc678;">⚡</span>
+                  <input id="freeCmdInput" type="text" placeholder="คำสั่งด่วน 0.1 วิ เช่น 9:16, ซูม 112%, +3dB" style="flex:1;background:transparent;border:none;outline:none;color:#e6e6e6;font-size:11px;" />
+                  <button id="freeCmdRunBtn" style="background:#3cc678;color:#0e1d14;border:none;border-radius:5px;padding:3px 8px;font-size:10.5px;font-weight:700;cursor:pointer;">รัน</button>
+                </div>
+                <div class="quick-cmd-chips">
+                  <button class="cmd-chip" data-cmd="9:16">9:16</button>
+                  <button class="cmd-chip" data-cmd="ซูม 112%">ซูม 112%</button>
+                  <button class="cmd-chip" data-cmd="เพิ่มเสียง +3dB">+3dB</button>
+                  <button class="cmd-chip" data-cmd="แบ่งตอนละ 15 นาที">แบ่ง 15 นาที</button>
+                  <button class="cmd-chip gimmick" data-cmd="ช่วยคิดชื่อคลิปให้หน่อย">✨ ลองสั่ง AI</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: PRO AI AGENT CHAT -->
+          <div class="demo-col">
+            <div class="demo-col-head">
+              <span style="font-weight:700;color:#7cb2ff;">🤖 โหมด Pro — AI Agent Chat + Toolkit</span>
+              <span style="color:var(--muted);font-size:11px;">ครบทุกปุ่มฟรี + 453 MCP Tools</span>
+            </div>
+
+            <div class="ppro-frame pro-frame">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 11px;background:#202124;border-bottom:1px solid #2d2e32;">
+                <div style="display:flex;align-items:center;gap:7px;">
+                  <span style="width:8px;height:8px;border-radius:50%;background:#3cc678;"></span>
+                  <div>
+                    <div style="font-size:12.5px;font-weight:700;line-height:1.15;">
+                      Antigravity <small style="font-weight:500;color:#8f93a0;font-size:10px;">v2.0.0</small>
+                      <span style="font-size:9.5px;font-weight:700;color:#93c5fd;background:rgba(78,142,247,0.2);padding:1px 6px;border-radius:999px;margin-left:2px;">PRO</span>
+                    </div>
+                    <div style="font-size:10px;color:#8f93a0;">MCP Connected • 453 Tools</div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <select id="proSpeedSelect" style="background:#2c2c2e;color:#e6e6e6;border:1px solid #35363b;border-radius:6px;padding:3px 5px;font-size:10.5px;">
+                    <option value="✨ อัตโนมัติ">✨ อัตโนมัติ</option>
+                    <option value="⚡ เร็ว">⚡ เร็ว</option>
+                    <option value="🧠 ฉลาด">🧠 ฉลาด</option>
+                  </select>
+                  <button id="proNewChatBtn" class="pill-btn" style="padding:3px 6px;" title="แชทใหม่">＋</button>
+                </div>
+              </div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 11px;font-size:10.5px;color:#9a9aa0;background:#181819;border-bottom:1px solid #2b2b2d;">
+                <span>ep04_tax.prproj • Sequence 01</span>
+                <div style="display:flex;gap:5px;">
+                  <span style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:rgba(78,142,247,0.16);border:1px solid rgba(78,142,247,0.45);color:#bcd7ff;">📂 ติวภาษี</span>
+                  <span id="proTokBadge" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#262629;border:1px solid #38383d;">1.4k tok</span>
+                </div>
+              </div>
+
+              <div id="proChatFeed" style="flex:1;overflow-y:auto;padding:10px 11px;display:flex;flex-direction:column;gap:8px;">
+                <div style="align-self:flex-end;background:#264878;color:#f3f7ff;padding:7px 10px;border-radius:10px;border-bottom-right-radius:3px;font-size:11.5px;max-width:88%;">
+                  วิเคราะห์ซับแล้วแบ่งตอนตามหัวข้อ ให้ตรงสไตล์ EP ก่อนหน้าที
+                </div>
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <div style="font-size:10px;color:#a9c6f7;background:#20242c;border:1px solid #313d52;border-radius:6px;padding:3px 7px;">
+                    ⚙ Reference Memory "ติวภาษี" + วิเคราะห์ซับ .srt
+                  </div>
+                  <div style="background:#262628;border:1px solid #35363b;padding:8px 10px;border-radius:10px;border-bottom-left-radius:3px;font-size:11.5px;line-height:1.45;">
+                    <strong>📑 แผนแบ่งตอนตามหัวข้อ</strong>
+                    <div style="margin-top:4px;color:#d6d8df;">
+                      • <strong>EP4.1 ปูพื้นฐานลดหย่อน</strong> <code style="background:rgba(0,0,0,0.35);padding:1px 4px;border-radius:4px;">00:00–14:22</code><br/>
+                      • <strong>EP4.2 เคสคำนวณจริง</strong> <code style="background:rgba(0,0,0,0.35);padding:1px 4px;border-radius:4px;">14:22–29:45</code><br/>
+                      • <strong>EP4.3 ข้อควรระวัง ภ.ง.ด.90</strong> <code style="background:rgba(0,0,0,0.35);padding:1px 4px;border-radius:4px;">29:45–44:10</code>
+                    </div>
+                    <div style="margin-top:7px;">
+                      <button id="proApplySplitBtn" style="background:#3cc678;color:#0e1d14;border:none;border-radius:6px;padding:4px 9px;font-size:10.5px;font-weight:700;cursor:pointer;">✅ ปัก Marker + สร้าง 3 ตอน</button>
+                    </div>
+                  </div>
+                  <div style="font-size:10px;color:#9a9aa0;padding-left:3px;">🤖 [Auto→🧠ฉลาด] 3.2s • 1.4k tok</div>
+                </div>
+              </div>
+
+              <div style="background:#1a1b1e;border-top:1px solid #2b2b2f;">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:3px 9px 0;border-bottom:1px solid #27282c;">
+                  <div style="display:flex;gap:1px;">
+                    <button class="tab-btn pro-active" data-pro-tab="sub">💬 ซับ/AI</button>
+                    <button class="tab-btn" data-pro-tab="cut">✂️ ตัดต่อ</button>
+                    <button class="tab-btn" data-pro-tab="audio">🔊 เสียง</button>
+                  </div>
+                  <button class="pro-quick-act" data-pro-user="รัน Auto-Rough Cut" data-pro-tool="⚡ Local GPU (0 Token) • 99_Backup" data-pro-reply="🚀 ตัดหยาบครบ 4 ขั้นตอนเรียบร้อย (0 Token)" data-pro-tok="0" style="background:linear-gradient(135deg,rgba(60,198,120,0.22),rgba(78,142,247,0.22));color:#d6f5e3;border:1px solid rgba(60,198,120,0.45);border-radius:999px;padding:2px 7px;margin-bottom:3px;font-size:10px;font-weight:600;cursor:pointer;">🚀 ตัดหยาบ</button>
+                </div>
+
+                <div id="pro-sub" class="pro-pane" style="display:flex;flex-wrap:wrap;gap:5px;padding:6px 9px;background:#18191c;">
+                  <button class="pill-btn ai pro-quick-act" data-pro-user="ตรวจคำผิด .srt ชั้น 2 (AI)" data-pro-tool="⚙ AI Proofread • Timestamp 100%" data-pro-reply="✍️ แก้คำผิด 11 จุด (พาสี→ภาษี, ภงด 90→ภ.ง.ด.90) คง Timestamp 100%" data-pro-tok="420">✍️ ตรวจคำผิด AI</button>
+                  <button class="pill-btn ai pro-quick-act" data-pro-user="สร้าง YouTube Chapters" data-pro-tool="⚙ plan_chapter_markers" data-pro-reply="📑 00:00 เปิดเรื่อง • 04:15 ลดหย่อน • 14:22 คำนวณจริง • 29:45 ข้อควรระวัง" data-pro-tok="380">📑 Chapters</button>
+                  <button class="pill-btn ai pro-quick-act" data-pro-user="คัดช่วงทำ Shorts / TikTok" data-pro-tool="⚙ rank_short_form_candidates" data-pro-reply="📱 แนะนำ 2 ช่วง Hook แรง: <code>08:12–09:05</code> และ <code>31:40–32:28</code>" data-pro-tok="510">📱 คลิปสั้น</button>
+                </div>
+                <div id="pro-cut" class="pro-pane" style="display:none;flex-wrap:wrap;gap:5px;padding:6px 9px;background:#18191c;">
+                  <button class="pill-btn pro-quick-act" data-pro-user="ตัดเสียงแทรก (VAD)" data-pro-tool="⚡ Local GPU (0 Token)" data-pro-reply="🎯 ตัดเสียงแทรกเสร็จแล้ว (สั้นลง 42.5 วิ)" data-pro-tok="0">🎯 ตัดเสียงแทรก</button>
+                  <button class="pill-btn pro-quick-act" data-pro-user="ตัดคำติดปาก เอ่อ/อ่า" data-pro-tool="⚡ Local GPU (0 Token)" data-pro-reply="🗣️ ตัดคำติดปาก 14 จุดเรียบร้อย" data-pro-tok="0">🗣️ ตัดเอ่อ/อ่า</button>
+                  <button class="pill-btn pro-quick-act" data-pro-user="ซูมสลับคัต 112%" data-pro-tool="⚡ Local (0 Token)" data-pro-reply="🔍 ใส่ Punch-in Zoom 100% ↔ 112% เรียบร้อย" data-pro-tok="0">🔍 ซูมสลับ</button>
+                </div>
+                <div id="pro-audio" class="pro-pane" style="display:none;flex-wrap:wrap;gap:5px;padding:6px 9px;background:#18191c;">
+                  <button class="pill-btn pro-quick-act" data-pro-user="คลีนเสียง DeNoise" data-pro-tool="⚡ Local (0 Token)" data-pro-reply="🧼 ใส่ DeNoise บนแทร็ก A1 เรียบร้อย" data-pro-tok="0">🧼 คลีนเสียง</button>
+                  <button class="pill-btn pro-quick-act" data-pro-user="ใส่ Crossfade" data-pro-tool="⚡ Local (0 Token)" data-pro-reply="✨ ใส่ Crossfade ครบ 64 รอยต่อ" data-pro-tok="0">✨ Crossfade</button>
+                </div>
+              </div>
+
+              <div style="padding:7px 10px;background:#252526;border-top:1px solid #323338;">
+                <div style="display:flex;align-items:center;gap:6px;background:#2c2c2e;border:1px solid #38383a;border-radius:9px;padding:4px 6px 4px 10px;">
+                  <input id="proChatInput" type="text" placeholder="พิมพ์สั่งงาน AI 453 Tools อิสระ..." style="flex:1;background:transparent;border:none;outline:none;color:#eef1f7;font-size:11.5px;" />
+                  <button id="proChatSendBtn" style="width:27px;height:27px;border-radius:7px;border:none;background:#4e8ef7;color:#fff;font-weight:700;cursor:pointer;">↑</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 3: INSTALL & UPDATE (REAL PC + GITHUB LIGHT WALKTHROUGH) ==================== -->
+      <section class="slide" data-slide="2">
+        <div class="slide-top" style="margin-bottom:10px;padding-bottom:8px;">
+          <h1 class="slide-title">ติดตั้ง & อัปเดต แบบจับมือทำ (เหมือนหน้าคอมจริง)</h1>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button class="btn-primary" id="autoTourBtn" onclick="playAutoTour()" style="padding:6px 13px;font-size:12px;">▶ เล่นอัตโนมัติ</button>
+          </div>
+        </div>
+
+        <div class="guide-shell">
+          <div class="mode-switch">
+            <div class="seg-tabs">
+              <button class="seg-btn active" id="guideInstallTab" onclick="setGuideMode('install')">📥 ติดตั้งเอง (6 ขั้น)</button>
+              <button class="seg-btn" id="guideUpdateTab" onclick="setGuideMode('update')">🔄 อัปเดตเอง (2 ขั้น)</button>
+              <button class="seg-btn" id="guideAgyTab" onclick="setGuideMode('agy')">✨ ทางลัด: โยนลิงก์ให้ Antigravity</button>
+            </div>
+
+            <div class="step-pills" id="guideStepPills" style="flex-wrap:wrap;"></div>
+          </div>
+
+          <!-- Realistic PC Window Stage -->
+          <div class="browser-window" id="guideStage">
+            <!-- Exact Pixel-Tracked Mouse Cursor -->
+            <div class="guide-cursor" id="guideCursor" style="left:50px;top:50px;">
+              <svg class="cursor-svg" viewBox="0 0 28 28" fill="none">
+                <path d="M3 2L21 13.5L13 15.5L9.5 24L3 2Z" fill="#ffffff" stroke="#111111" stroke-width="2.2" stroke-linejoin="round"/>
+              </svg>
+              <div class="cursor-bubble" id="cursorText">คลิกตรงนี้</div>
+            </div>
+
+            <!-- Browser / Explorer Top Bar -->
+            <div class="browser-bar">
+              <div class="win-dots">
+                <span class="win-dot" style="background:#ff5f56;"></span>
+                <span class="win-dot" style="background:#ffbd2e;"></span>
+                <span class="win-dot" style="background:#27c93f;"></span>
+              </div>
+              <div class="url-bar" id="guideUrlBar" onclick="if(guideMode==='agy' && guideStep===0) nextGuideStep()">
+                <span id="guideUrlText">🔒 https://github.com/beackham-wip/premiere-pro-agent-chat</span>
+                <span id="guideUrlHint" style="color:#1f883d;font-size:11px;font-weight:700;">GitHub (Public • v2.0.0)</span>
+              </div>
+            </div>
+
+            <!-- VIEW 1: REAL WHITE GITHUB REPO -->
+            <div class="gh-body" id="ghView">
+              <div class="gh-repo-top">
+                <div class="gh-repo-name">
+                  <span style="color:#1f2328;">🐙</span>
+                  <span>beackham-wip / <strong>premiere-pro-agent-chat</strong></span>
+                  <span class="gh-public-tag">Public</span>
+                </div>
+
+                <div class="gh-code-wrap">
+                  <button class="gh-code-btn" id="ghCodeBtn" onclick="if(guideMode==='install' && guideStep===0) nextGuideStep()">
+                    <span>&lt;&gt; Code</span>
+                    <span>▾</span>
+                  </button>
+
+                  <div class="gh-dropdown" id="ghDropdown">
+                    <div style="padding:10px 14px;font-size:12px;color:#656d76;">
+                      <strong style="color:#1f2328;">HTTPS</strong>
+                      <div style="margin-top:5px;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;padding:5px 8px;font-family:monospace;font-size:11px;color:#1f2328;">
+                        https://github.com/beackham-wip/premiere-pro-agent-chat.git
+                      </div>
+                    </div>
+                    <div class="gh-drop-item" id="ghZipBtn" onclick="if(guideMode==='install' && guideStep===1) nextGuideStep()">
+                      <span>📦 <strong>Download ZIP</strong></span>
+                      <span style="font-size:11px;color:#1f883d;font-weight:700;">คลิกดาวน์โหลด</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="gh-file-table">
+                <div class="gh-file-row">
+                  <span><strong>beackham-wip</strong> • Release v2.0.0 (Toolkit-First + 1-Click Update)</span>
+                  <span>Tag 2.0.0</span>
+                </div>
+                <div class="gh-file-row"><span>📁 cep-panel</span><span style="color:#656d76;">CEP Extension (Premiere 2025–2027)</span></div>
+                <div class="gh-file-row"><span>📁 server</span><span style="color:#656d76;">Local GPU Bridge (0 Token)</span></div>
+                <div class="gh-file-row"><span>📄 deploy-panel.bat</span><span style="color:#656d76;">ติดตั้งเข้า Premiere Pro</span></div>
+                <div class="gh-file-row"><span>📄 start-bridge.bat</span><span style="color:#656d76;">เปิด Bridge ค้างไว้</span></div>
+                <div class="gh-file-row"><span>📄 update.bat</span><span style="color:#1f883d;font-weight:600;">อัปเดต 1 คลิก • 3 วินาที • 0 Token</span></div>
+              </div>
+            </div>
+
+            <!-- VIEW 2: REAL WINDOWS EXPLORER (DOWNLOADS / EXTRACT) -->
+            <div class="win-explorer" id="downloadsView" style="display:none;">
+              <div class="win-toolbar">
+                <span>📂 This PC &gt; Downloads</span>
+                <button id="extractBtn" onclick="nextGuideStep()" style="background:#0067c0;color:#fff;border:none;border-radius:5px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;">📦 Extract All... (แตกไฟล์)</button>
+              </div>
+              <div class="win-list">
+                <div class="win-row head"><span></span><span>Name</span><span>Type</span><span>Size</span></div>
+                <div class="win-row selected" id="zipFileRow" onclick="nextGuideStep()">
+                  <span>🗜️</span>
+                  <span>premiere-pro-agent-chat-main.zip</span>
+                  <span style="color:#666;">Compressed (zipped) Folder</span>
+                  <span style="color:#666;">184 KB</span>
+                </div>
+                <div class="win-row" style="opacity:0.5;cursor:default;">
+                  <span>📄</span><span>งานตัดต่อ_EP4.mp4</span><span style="color:#666;">MP4 File</span><span style="color:#666;">1.2 GB</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- VIEW 3: REAL WINDOWS EXPLORER (PROJECT FOLDER) -->
+            <div class="win-explorer" id="folderView" style="display:none;">
+              <div class="win-toolbar">
+                <span>📂 Desktop &gt; premiere-pro-agent-chat</span>
+                <span style="color:#0067c0;font-weight:600;">ดับเบิลคลิกไฟล์ .bat ตามลำดับ</span>
+              </div>
+              <div class="win-list">
+                <div class="win-row head"><span></span><span>Name</span><span>Type</span><span>หน้าที่</span></div>
+                <div class="win-row" id="rowDeploy" onclick="if(guideMode==='install' && guideStep===3) nextGuideStep()">
+                  <span>⚙️</span><span><strong>deploy-panel.bat</strong></span><span style="color:#666;">Windows Batch File</span><span style="color:#1f883d;">ลงปลั๊กอิน</span>
+                </div>
+                <div class="win-row" id="rowStart" onclick="if(guideMode==='install' && guideStep===4) nextGuideStep()">
+                  <span>🚀</span><span><strong>start-bridge.bat</strong></span><span style="color:#666;">Windows Batch File</span><span style="color:#0969da;">เปิด Bridge</span>
+                </div>
+                <div class="win-row" id="rowUpdate" onclick="if(guideMode==='update' && guideStep===0) nextGuideStep()">
+                  <span>🔄</span><span><strong>update.bat</strong></span><span style="color:#666;">Windows Batch File</span><span style="color:#1f883d;font-weight:700;">อัปเดต 3 วิ</span>
+                </div>
+                <div class="win-row" style="opacity:0.6;cursor:default;">
+                  <span>📁</span><span>cep-panel</span><span style="color:#666;">File folder</span><span style="color:#666;">UI Panel</span>
+                </div>
+              </div>
+              <div id="folderCmdBar" style="background:#0c0c0c;color:#cccccc;padding:10px 16px;font-family:Consolas,monospace;font-size:12px;border-top:1px solid #333;min-height:54px;">
+                C:\...\premiere-pro-agent-chat&gt; _
+              </div>
+            </div>
+
+            <!-- VIEW 4: REAL PREMIERE PRO MENU BAR -->
+            <div class="pr-mock-screen" id="premiereView" style="display:none;">
+              <div class="pr-menubar">
+                <span class="pr-menu-item">File</span>
+                <span class="pr-menu-item">Edit</span>
+                <span class="pr-menu-item">Clip</span>
+                <span class="pr-menu-item">Sequence</span>
+                <span class="pr-menu-item">Markers</span>
+                <span class="pr-menu-item active" id="prWinMenu">Window</span>
+                <span class="pr-menu-item">Help</span>
+
+                <div class="pr-dropdown">
+                  <div class="pr-drop-row"><span>Workspaces</span><span>▸</span></div>
+                  <div class="pr-drop-row active"><span>Extensions</span><span>▸</span></div>
+                  <div class="pr-drop-row"><span>Audio Track Mixer</span><span></span></div>
+                  <div class="pr-drop-row"><span>Essential Graphics</span><span></span></div>
+                  <div class="pr-submenu">
+                    <div class="pr-drop-row active" id="prExtItem" onclick="setGuideMode('agy')">
+                      <span><strong>✦ Antigravity Agent Chat</strong></span>
+                      <span>✓</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div style="flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding-top:95px;color:#9aa3b5;">
+                <div style="font-size:15px;font-weight:700;color:#3cc678;">✅ เปิดปลั๊กอินใน Adobe Premiere Pro สำเร็จ!</div>
+                <div style="font-size:12.5px;">อยากดูวิธีที่ง่ายกว่านี้? กดแท็บ <strong>"✨ ทางลัด: โยนลิงก์ให้ Antigravity"</strong> ด้านบนได้เลย</div>
+              </div>
+            </div>
+
+            <!-- VIEW 5: ANTIGRAVITY SHORTCUT (COPY LINK -> PASTE -> DONE!) -->
+            <div class="agy-chat-mock" id="agyView" style="display:none;">
+              <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #262c3a;padding-bottom:10px;">
+                <div style="font-size:15px;font-weight:700;">✦ Antigravity — วิธีที่ง่ายที่สุด (ทั้งติดตั้ง & อัปเดต)</div>
+                <div style="display:flex;gap:6px;">
+                  <button class="pill-btn ai" onclick="setAgyPrompt('install')">📥 ตัวอย่างคำสั่ง "ติดตั้ง"</button>
+                  <button class="pill-btn" onclick="setAgyPrompt('update')">🔄 ตัวอย่างคำสั่ง "อัปเดต"</button>
+                </div>
+              </div>
+
+              <div id="agyReplyArea" style="flex:1;display:flex;flex-direction:column;gap:10px;justify-content:center;">
+                <div style="align-self:flex-end;background:#264878;color:#fff;padding:10px 14px;border-radius:12px;border-bottom-right-radius:3px;font-size:13.5px;max-width:85%;" id="agyUserBubble">
+                  ติดตั้งให้หน่อย https://github.com/beackham-wip/premiere-pro-agent-chat
+                </div>
+                <div style="background:#1e2330;border:1px solid #30394f;padding:12px 15px;border-radius:12px;border-bottom-left-radius:3px;font-size:13px;line-height:1.55;max-width:88%;" id="agyBotBubble">
+                  <strong style="color:#3cc678;">✓ ทำให้ครบจบใน 1 ประโยคอัตโนมัติ:</strong><br />
+                  1. ดึงโค้ดล่าสุดจาก GitHub &nbsp;→&nbsp; 2. คัดลอก Panel เข้า Adobe CEP &nbsp;→&nbsp; 3. สตาร์ต Bridge ให้พร้อมเปิด Premiere Pro ทันที!
+                </div>
+              </div>
+
+              <div style="display:flex;align-items:center;gap:8px;background:#1e222d;border:1px solid #364057;border-radius:10px;padding:8px 10px;">
+                <input id="agyFakeInput" type="text" readonly value="ติดตั้งให้หน่อย https://github.com/beackham-wip/premiere-pro-agent-chat"
+                       style="flex:1;background:transparent;border:none;outline:none;color:#fff;font-size:13px;" />
+                <button id="agySendBtn" class="btn-blue" onclick="flashAgyDone()">↑ ส่งให้ Antigravity</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 4: 1-CLICK FEEDBACK & BUG REPORT ==================== -->
+      <section class="slide" data-slide="3">
+        <div class="slide-top">
+          <h1 class="slide-title">เก็บฟีดแบก & แจ้งบั๊ก 1-Click → GitHub Issues</h1>
+          <span class="badge blue">Auto-Attach Version + Error Log</span>
+        </div>
+
+        <div class="flow-stage">
+          <!-- LEFT: Premiere Panel Error / Feedback Mockup -->
+          <div style="background:#1b1c1f;border:1px solid #353a48;border-radius:14px;overflow:hidden;box-shadow:0 16px 36px rgba(0,0,0,0.45);">
+            <div style="background:#22242a;padding:10px 14px;border-bottom:1px solid #2f333f;display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:13px;font-weight:700;">🎬 ในปลั๊กอิน Premiere Pro</span>
+              <span style="font-size:11px;color:var(--muted);">v2.0.0</span>
+            </div>
+
+            <div style="padding:18px;display:flex;flex-direction:column;gap:14px;">
+              <!-- Simulated Error Box -->
+              <div style="background:rgba(248,113,113,0.09);border:1px solid rgba(248,113,113,0.4);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;">
+                <div style="font-size:13px;font-weight:700;color:#fca5a5;">⚠️ Error: สร้าง Subsequence ไม่สำเร็จ</div>
+                <div style="font-size:11.5px;color:#d6bcbc;font-family:monospace;">ERR_NO_ACTIVE_SEQ • Bin 06_Parts</div>
+                <button class="btn-blue hotspot" onclick="triggerIssue('bug')" style="width:100%;">📤 แจ้งบั๊กนี้ (1-Click)</button>
+              </div>
+
+              <!-- Quick Feedback Buttons -->
+              <div style="border-top:1px solid #2d313d;padding-top:14px;display:flex;flex-direction:column;gap:8px;">
+                <div style="font-size:12px;color:var(--muted);">หรือกดปุ่ม <strong>💬 ฟีดแบก</strong> มุมล่างปลั๊กอินได้ตลอดเวลา:</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <button class="pill-btn ai" style="padding:9px;font-size:12px;font-weight:600;" onclick="triggerIssue('feature')">💡 ขอฟีเจอร์เพิ่ม</button>
+                  <button class="pill-btn" style="padding:9px;font-size:12px;font-weight:600;" onclick="triggerIssue('praise')">⭐ ส่งคำติชม</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MIDDLE: Visual Arrow -->
+          <div class="flow-arrow">
+            <div class="arrow-circle">→</div>
+            <span style="font-size:11.5px;font-weight:700;text-align:center;">แนบ Log<br />อัตโนมัติ</span>
+          </div>
+
+          <!-- RIGHT: Live Pre-filled GitHub Issue Mockup -->
+          <div class="gh-issue-card">
+            <div class="gh-issue-head">
+              <span>🐙 GitHub — New Issue (กรอกให้พร้อมกดส่ง)</span>
+              <span id="ghIssueLabel" class="badge" style="background:rgba(248,113,113,0.16);color:#fca5a5;border:1px solid rgba(248,113,113,0.4);">🐛 bug</span>
+            </div>
+            <div class="gh-issue-body">
+              <div class="gh-field" id="ghIssueTitle" style="font-weight:700;">[Bug v2.0.0] สร้าง Subsequence ไม่สำเร็จ (Bin 06_Parts)</div>
+              <div class="gh-field" id="ghIssueBody" style="font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#1f2328;line-height:1.55;min-height:126px;">
+### ข้อมูลระบบ (แนบอัตโนมัติ)
+- Plugin Version: v2.0.0
+- Premiere Pro: 2026 (Active)
+- Mode: Local Toolkit (0 Token)
+- Error: ERR_NO_ACTIVE_SEQ (Bin 06_Parts)</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:12px;color:var(--muted);">ไม่ต้องแคปจอหรือพิมพ์ Log เอง</span>
+                <button id="ghSubmitMock" class="btn-primary" style="padding:7px 14px;font-size:12.5px;" onclick="submitMockIssue()">✓ Submit new issue</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 5: LIMITATIONS & NEXT ROADMAP ==================== -->
+      <section class="slide" data-slide="4">
+        <div class="slide-top">
+          <h1 class="slide-title">ข้อจำกัดที่รับทราบ & แผนต่อยอด</h1>
+          <span class="badge amber">โปร่งใส • ใช้งานจริงได้วันนี้</span>
+        </div>
+
+        <div class="split-visual">
+          <!-- LEFT: Visual Limitation -> Solution -->
+          <div class="vis-card" style="border-color:rgba(245,176,65,0.35);">
+            <span class="badge amber">🎙️ ถอดเสียงซับภาษาไทย</span>
+
+            <div class="compare-box pause">
+              <div style="font-size:32px;">⏸️</div>
+              <div>
+                <div style="font-size:15px;font-weight:700;color:#fca5a5;">Local SRT (Whisper / Pathumma)</div>
+                <div style="font-size:13px;color:#d6bcbc;margin-top:2px;">ภาษาไทยยังไม่แม่นพอสำหรับงานออกอากาศจริง → พักไว้พัฒนาต่อ</div>
+              </div>
+            </div>
+
+            <div style="text-align:center;font-size:20px;color:var(--green);font-weight:800;">↓ ใช้จริงวันนี้ 100%</div>
+
+            <div class="compare-box ready">
+              <div style="font-size:32px;">✅</div>
+              <div>
+                <div style="font-size:15px;font-weight:700;color:#9ef2c2;">รองรับ .srt จาก Premiere / CapCut เต็มรูปแบบ</div>
+                <div style="font-size:12.5px;color:#bfe7cf;margin-top:2px;">นำเข้าปุ๊บ ใช้ต่อได้ครบทุกฟีเจอร์ทันที</div>
+              </div>
+            </div>
+
+            <div class="chip-row" style="margin-top:auto;">
+              <span class="feat-chip">🔎 ค้นคำพูด→เด้ง Playhead</span>
+              <span class="feat-chip">🔁 จับเทคพูดซ้ำ</span>
+              <span class="feat-chip">✍️ ตรวจคำผิด 2 ชั้น</span>
+              <span class="feat-chip">🎞️ แบ่งตอน & Chapters</span>
+            </div>
+          </div>
+
+          <!-- RIGHT: Visual Next Milestone (Inno Setup .exe Mockup) -->
+          <div class="vis-card" style="border-color:rgba(78,142,247,0.4);">
+            <span class="badge blue">🚀 แผนอนาคต — 1-File Installer</span>
+
+            <div class="installer-win">
+              <div class="installer-titlebar">
+                <span>📦 Setup — Antigravity Premiere Chat</span>
+                <span>— □ ✕</span>
+              </div>
+              <div class="installer-body">
+                <div class="installer-side">
+                  <div style="font-size:34px;">⚡</div>
+                  <div style="font-size:12px;font-weight:800;color:#fff;">Inno Setup</div>
+                  <div style="font-size:11px;color:#9ef2c2;font-weight:700;">~2 MB</div>
+                </div>
+                <div class="installer-main">
+                  <div>
+                    <div style="font-size:15px;font-weight:700;color:#fff;">Antigravity-Premiere-Setup.exe</div>
+                    <div style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.45;">
+                      ตัวติดตั้งไฟล์เดียวสำหรับผู้ใช้ทั่วไป<br />
+                      กด Next → Finish เหมือนโปรแกรมปกติ
+                    </div>
+                  </div>
+                  <div style="display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #2d3445;padding-top:10px;">
+                    <span style="font-size:11.5px;color:var(--muted);margin-right:auto;align-self:center;">ไม่ต้องใช้ Git / Code</span>
+                    <button class="btn-blue" style="padding:5px 14px;font-size:12px;">Next &gt;</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
+              <a href="https://github.com/beackham-wip/premiere-pro-agent-chat" target="_blank" rel="noreferrer"
+                 style="color:#9ec5ff;text-decoration:none;font-family:monospace;font-size:12.5px;">
+                🐙 github.com/beackham-wip/premiere-pro-agent-chat
+              </a>
+              <span style="font-size:14px;font-weight:800;color:#fff;">Q&amp;A 🙌</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Bottom Deck Navigation -->
+    <nav class="deck-nav">
+      <div class="nav-left">
+        <span class="brand-dot"></span>
+        <strong>Antigravity v2.0.0</strong>
+      </div>
+
+      <div class="nav-dots">
+        <button class="nav-dot active" onclick="goSlide(0)">1. ภาพรวม</button>
+        <button class="nav-dot" onclick="goSlide(1)">2. Live Demo</button>
+        <button class="nav-dot" onclick="goSlide(2)">3. ติดตั้ง & อัปเดต</button>
+        <button class="nav-dot" onclick="goSlide(3)">4. ฟีดแบก 1-Click</button>
+        <button class="nav-dot" onclick="goSlide(4)">5. ข้อจำกัด & แผนต่อยอด</button>
+      </div>
+
+      <div class="nav-controls">
+        <button class="nav-btn" id="prevBtn" onclick="stepSlide(-1)">←</button>
+        <button class="nav-btn" id="nextBtn" onclick="stepSlide(1)">→</button>
+        <button class="nav-btn" id="fsBtn" title="เต็มจอ">⛶ เต็มจอ</button>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    // ================= SLIDE NAVIGATION =================
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const dots = Array.from(document.querySelectorAll('.nav-dot'));
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    let currentSlide = 0;
+
+    function goSlide(idx) {
+      if (idx < 0 || idx >= slides.length) return;
+      currentSlide = idx;
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+      prevBtn.disabled = idx === 0;
+      nextBtn.disabled = idx === slides.length - 1;
+      if (idx === 2) renderGuideState();
+    }
+
+    function stepSlide(delta) { goSlide(currentSlide + delta); }
+
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') stepSlide(1);
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') stepSlide(-1);
+      else if (e.key >= '1' && e.key <= String(slides.length)) goSlide(Number(e.key) - 1);
+    });
+
+    document.getElementById('fsBtn').addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    });
+
+    // ================= SLIDE 2: FREE PANEL =================
+    const freeTabs = document.querySelectorAll('[data-free-tab]');
+    const freePanes = {
+      cut: document.getElementById('free-cut'),
+      audio: document.getElementById('free-audio'),
+      sub: document.getElementById('free-sub'),
+      proj: document.getElementById('free-proj'),
+    };
+
+    freeTabs.forEach((t) => {
+      t.addEventListener('click', () => {
+        freeTabs.forEach((x) => x.classList.remove('active'));
+        t.classList.add('active');
+        Object.keys(freePanes).forEach((k) => {
+          freePanes[k].style.display = k === t.dataset.freeTab ? 'grid' : 'none';
+        });
+      });
+    });
+
+    const freeStatus = document.getElementById('freeStatus');
+    const freeStatusTitle = document.getElementById('freeStatusTitle');
+    const freeProgressWrap = document.getElementById('freeProgressWrap');
+    const freeProgressFill = document.getElementById('freeProgressFill');
+    const freeEtaText = document.getElementById('freeEtaText');
+    let pipelineTimer = null;
+
+    function setFreeStatus(title, msg, color = '#3cc678') {
+      freeStatusTitle.textContent = title;
+      freeStatusTitle.style.color = color;
+      freeStatus.innerHTML = msg;
+    }
+
+    document.querySelectorAll('[data-free-msg]').forEach((card) => {
+      card.addEventListener('click', () => {
+        freeProgressWrap.style.display = 'none';
+        setFreeStatus('⚡ ผลลัพธ์ล่าสุด (0 Token)', card.dataset.freeMsg);
+      });
+    });
+
+    document.getElementById('freeHeroBtn').addEventListener('click', () => {
+      if (pipelineTimer) clearInterval(pipelineTimer);
+      const steps = [
+        { pct: 25, label: '1/4 🛡️ สำรองเข้า 99_Backup...', eta: 'ETA 0:03' },
+        { pct: 55, label: '2/4 🎯 Silero VAD ตัดเงียบ (GPU)...', eta: 'ETA 0:02' },
+        { pct: 80, label: '3/4 🗣️ ตัดเอ่อ/อ่า + DeNoise...', eta: 'ETA 0:01' },
+        { pct: 100, label: '4/4 ✨ Crossfade 64 รอยต่อ', eta: 'เสร็จสิ้น!' },
+      ];
+      let i = 0;
+      freeProgressWrap.style.display = 'block';
+      freeProgressFill.style.width = '12%';
+      setFreeStatus('⏱️ กำลังรัน Auto-Rough Cut...', steps[0].label, '#93c5fd');
+      freeEtaText.innerHTML = `<span>${steps[0].label}</span><span>${steps[0].eta}</span>`;
+
+      pipelineTimer = setInterval(() => {
+        const s = steps[i];
+        freeProgressFill.style.width = s.pct + '%';
+        freeEtaText.innerHTML = `<span>${s.label}</span><span>${s.eta}</span>`;
+        if (i === steps.length - 1) {
+          clearInterval(pipelineTimer);
+          pipelineTimer = null;
+          setFreeStatus('✅ เสร็จสมบูรณ์ (0 Token)', 'ตัดเงียบ 58 จุด + คำติดปาก 14 จุด + Crossfade • <strong>สำรองใน 99_Backup แล้ว</strong>');
+        } else {
+          setFreeStatus('⏱️ กำลังรัน Auto-Rough Cut...', s.label, '#93c5fd');
+        }
+        i++;
+      }, 600);
+    });
+
+    document.getElementById('freeUndoBtn').addEventListener('click', () => {
+      freeProgressWrap.style.display = 'none';
+      setFreeStatus('🛡️ กู้คืนจาก 99_Backup', '↩️ ย้อนกลับ Sequence ต้นฉบับก่อนตัดใน 1 คลิกเรียบร้อย', '#93c5fd');
+    });
+
+    document.getElementById('freeSettingsBtn').addEventListener('click', () => {
+      freeProgressWrap.style.display = 'none';
+      setFreeStatus('⚙️ ตั้งค่า (จูนเองได้)', 'เว้นหายใจ 0.10 วิ • ซูม 112% • VAD 0.50 • คำติดปาก: เอ่อ, อ่า, แบบว่า', '#d6d8df');
+    });
+
+    document.getElementById('freeAiSwitchBtn').addEventListener('click', () => {
+      freeProgressWrap.style.display = 'none';
+      setFreeStatus('🔒 โหมดฟรี (Auto-Detect)', 'แชท AI (453 Tools) เฉพาะโหมด Pro — <strong>"อยากได้ก็จ่ายตังสิ"</strong> 😜', '#f5b041');
+    });
+
+    const freeCmdInput = document.getElementById('freeCmdInput');
+    function runFreeCommand(raw) {
+      const cmd = (raw || '').trim();
+      if (!cmd) return;
+      freeProgressWrap.style.display = 'none';
+      const lower = cmd.toLowerCase();
+      if (lower.includes('9:16')) setFreeStatus('⚡ Command Router (0.1 วิ)', '📱 สลับเป็นแนวตั้ง <strong>1080×1920 (9:16)</strong> เรียบร้อย');
+      else if (lower.includes('ซูม') || lower.includes('zoom')) setFreeStatus('⚡ Command Router (0.1 วิ)', `🔍 ปรับ Scale เป็น <strong>${cmd}</strong> เรียบร้อย`);
+      else if (lower.includes('db') || lower.includes('เสียง')) setFreeStatus('⚡ Command Router (0.1 วิ)', `🔊 ปรับเสียง <strong>"${cmd}"</strong> เรียบร้อย`);
+      else if (lower.includes('แบ่ง') || lower.includes('นาที')) setFreeStatus('⚡ Command Router (0.1 วิ)', `🎞️ <strong>${cmd}</strong> + Marker + Bin 06_Parts เรียบร้อย`);
+      else setFreeStatus('🔒 ต้องใช้โหมด Pro', `"${cmd}" ต้องใช้ AI Agent — <strong>"อยากได้ก็จ่ายตังสิ"</strong> 😜`, '#f5b041');
+      freeCmdInput.value = '';
+    }
+
+    document.getElementById('freeCmdRunBtn').addEventListener('click', () => runFreeCommand(freeCmdInput.value));
+    freeCmdInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') runFreeCommand(freeCmdInput.value); });
+    document.querySelectorAll('[data-cmd]').forEach((c) => c.addEventListener('click', () => runFreeCommand(c.dataset.cmd)));
+
+    // ================= SLIDE 2: PRO PANEL =================
+    const proTabs = document.querySelectorAll('[data-pro-tab]');
+    const proPanes = {
+      sub: document.getElementById('pro-sub'),
+      cut: document.getElementById('pro-cut'),
+      audio: document.getElementById('pro-audio'),
+    };
+    let proTokens = 1400;
+
+    proTabs.forEach((t) => {
+      t.addEventListener('click', () => {
+        proTabs.forEach((x) => x.classList.remove('pro-active'));
+        t.classList.add('pro-active');
+        Object.keys(proPanes).forEach((k) => { proPanes[k].style.display = k === t.dataset.proTab ? 'flex' : 'none'; });
+      });
+    });
+
+    const proChatFeed = document.getElementById('proChatFeed');
+    const proTokBadge = document.getElementById('proTokBadge');
+    const proChatInput = document.getElementById('proChatInput');
+
+    function appendProExchange(userText, toolLabel, replyHtml, tokCost) {
+      const u = document.createElement('div');
+      u.style.cssText = 'align-self:flex-end;background:#264878;color:#f3f7ff;padding:7px 10px;border-radius:10px;border-bottom-right-radius:3px;font-size:11.5px;max-width:88%;';
+      u.textContent = userText;
+      proChatFeed.appendChild(u);
+
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
+      const meta = tokCost === 0 ? '⚡ Local GPU • 0 tok' : `🤖 [${document.getElementById('proSpeedSelect').value}] +${tokCost} tok`;
+      wrap.innerHTML = `
+        <div style="font-size:10px;color:#a9c6f7;background:#20242c;border:1px solid #313d52;border-radius:6px;padding:3px 7px;">${toolLabel}</div>
+        <div style="background:#262628;border:1px solid #35363b;padding:8px 10px;border-radius:10px;border-bottom-left-radius:3px;font-size:11.5px;line-height:1.45;">${replyHtml}</div>
+        <div style="font-size:10px;color:#9a9aa0;padding-left:3px;">${meta}</div>
+      `;
+      proChatFeed.appendChild(wrap);
+      proTokens += tokCost;
+      proTokBadge.textContent = proTokens >= 1000 ? (proTokens / 1000).toFixed(1) + 'k tok' : proTokens + ' tok';
+      proChatFeed.scrollTop = proChatFeed.scrollHeight;
+    }
+
+    document.getElementById('proApplySplitBtn').addEventListener('click', (e) => {
+      e.target.disabled = true;
+      e.target.textContent = '✅ สร้าง 3 ตอนแล้ว';
+      appendProExchange('ยืนยันแบ่ง 3 ตอน', '⚙ add_markers_batch + create_subsequence', '🎞️ ปัก Marker สี + สร้าง Subsequence ลง Bin <code>06_Parts</code> เรียบร้อย', 0);
+    });
+
+    document.querySelectorAll('.pro-quick-act').forEach((btn) => {
+      btn.addEventListener('click', () => appendProExchange(btn.dataset.proUser, btn.dataset.proTool, btn.dataset.proReply, Number(btn.dataset.proTok || 0)));
+    });
+
+    function sendProPrompt() {
+      const q = (proChatInput.value || '').trim();
+      if (!q) return;
+      proChatInput.value = '';
+      appendProExchange(q, '⚙ Premiere MCP Agent (453 Tools)', `ดำเนินการ <strong>"${q}"</strong> บน Timeline เรียบร้อย (สำรอง <code>99_Backup</code> แล้ว)`, 320);
+    }
+    document.getElementById('proChatSendBtn').addEventListener('click', sendProPrompt);
+    proChatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendProPrompt(); });
+    document.getElementById('proNewChatBtn').addEventListener('click', () => {
+      proTokens = 0;
+      proTokBadge.textContent = '0 tok';
+      proChatFeed.innerHTML = '<div style="margin:auto;text-align:center;color:#98a1b3;font-size:12px;">✦ เริ่มแชทใหม่แล้ว • สั่งงาน AI 453 Tools ได้เลย</div>';
+    });
+
+    // ================= SLIDE 3: REAL PC + GITHUB LIGHT WALKTHROUGH =================
+    let guideMode = 'install'; // 'install' | 'update' | 'agy'
+    let guideStep = 0;
+    let tourTimer = null;
+
+    const guideStage = document.getElementById('guideStage');
+    const ghView = document.getElementById('ghView');
+    const downloadsView = document.getElementById('downloadsView');
+    const folderView = document.getElementById('folderView');
+    const premiereView = document.getElementById('premiereView');
+    const agyView = document.getElementById('agyView');
+    const ghDropdown = document.getElementById('ghDropdown');
+    const ghCodeBtn = document.getElementById('ghCodeBtn');
+    const ghZipBtn = document.getElementById('ghZipBtn');
+    const extractBtn = document.getElementById('extractBtn');
+    const rowDeploy = document.getElementById('rowDeploy');
+    const rowStart = document.getElementById('rowStart');
+    const rowUpdate = document.getElementById('rowUpdate');
+    const prExtItem = document.getElementById('prExtItem');
+    const guideUrlBar = document.getElementById('guideUrlBar');
+    const agySendBtn = document.getElementById('agySendBtn');
+    const guideCursor = document.getElementById('guideCursor');
+    const cursorText = document.getElementById('cursorText');
+    const guideUrlText = document.getElementById('guideUrlText');
+    const guideUrlHint = document.getElementById('guideUrlHint');
+    const folderCmdBar = document.getElementById('folderCmdBar');
+    const guideStepPills = document.getElementById('guideStepPills');
+
+    function hideAllGuideViews() {
+      [ghView, downloadsView, folderView, premiereView, agyView].forEach((v) => { v.style.display = 'none'; });
+      [ghCodeBtn, ghZipBtn, extractBtn, rowDeploy, rowStart, rowUpdate, prExtItem, guideUrlBar, agySendBtn].forEach((el) => {
+        if (el) el.classList.remove('hotspot');
+      });
+    }
+
+    // Point the exact tip of the mouse cursor onto the real DOM element!
+    function aimCursorAt(targetEl, label, flipLeft = false) {
+      cursorText.textContent = label;
+      guideCursor.classList.toggle('flip-left', flipLeft);
+      requestAnimationFrame(() => {
+        if (!targetEl || !guideStage) return;
+        const stageRect = guideStage.getBoundingClientRect();
+        const rect = targetEl.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const x = (rect.left - stageRect.left) + Math.min(rect.width * 0.55, rect.width - 18);
+        const y = (rect.top - stageRect.top) + rect.height * 0.62;
+        guideCursor.style.left = Math.round(x) + 'px';
+        guideCursor.style.top = Math.round(y) + 'px';
+      });
+    }
+
+    function setGuideMode(mode) {
+      if (tourTimer) { clearInterval(tourTimer); tourTimer = null; }
+      guideMode = mode;
+      guideStep = 0;
+      document.getElementById('guideInstallTab').classList.toggle('active', mode === 'install');
+      document.getElementById('guideUpdateTab').classList.toggle('active', mode === 'update');
+      document.getElementById('guideAgyTab').classList.toggle('active', mode === 'agy');
+      renderGuideState();
+    }
+
+    function getStepLabels() {
+      if (guideMode === 'install') return ['1. <> Code', '2. โหลด ZIP', '3. แตกไฟล์', '4. deploy-panel', '5. start-bridge', '6. เปิด Premiere'];
+      if (guideMode === 'update') return ['1. กด update.bat', '2. รีสตาร์ต Panel'];
+      return ['1. ก๊อปลิงก์ GitHub', '2. โยนให้ Antigravity'];
+    }
+
+    function renderGuideState() {
+      hideAllGuideViews();
+      const labels = getStepLabels();
+      guideStepPills.innerHTML = labels.map((l, i) =>
+        `<button class="step-pill ${guideStep === i ? 'active' : ''}" onclick="jumpGuideStep(${i})">${l}</button>`
+      ).join('');
+
+      if (guideMode === 'install') {
+        if (guideStep === 0) {
+          ghView.style.display = 'flex';
+          ghDropdown.classList.remove('open');
+          guideUrlText.textContent = '🔒 https://github.com/beackham-wip/premiere-pro-agent-chat';
+          guideUrlHint.textContent = 'GitHub (Public • v2.0.0)';
+          ghCodeBtn.classList.add('hotspot');
+          aimCursorAt(ghCodeBtn, '1. คลิกปุ่มสีเขียว "<> Code"', true);
+        } else if (guideStep === 1) {
+          ghView.style.display = 'flex';
+          ghDropdown.classList.add('open');
+          guideUrlText.textContent = '🔒 https://github.com/beackham-wip/premiere-pro-agent-chat';
+          guideUrlHint.textContent = 'GitHub (Public • v2.0.0)';
+          ghZipBtn.classList.add('hotspot');
+          aimCursorAt(ghZipBtn, '2. คลิก "Download ZIP"', true);
+        } else if (guideStep === 2) {
+          downloadsView.style.display = 'flex';
+          guideUrlText.textContent = '📂 C:\\Users\\USER\\Downloads';
+          guideUrlHint.textContent = 'Windows Explorer';
+          extractBtn.classList.add('hotspot');
+          aimCursorAt(extractBtn, '3. กด Extract All แตกไฟล์ลง Desktop', true);
+        } else if (guideStep === 3) {
+          folderView.style.display = 'flex';
+          guideUrlText.textContent = '📂 C:\\Users\\USER\\Desktop\\premiere-pro-agent-chat';
+          guideUrlHint.textContent = 'Windows Explorer';
+          rowDeploy.classList.add('hotspot');
+          folderCmdBar.innerHTML = 'C:\\...\\premiere-pro-agent-chat&gt; <strong>deploy-panel.bat</strong><br/><span style="color:#4ade80;">✓ คัดลอก cep-panel เข้า Adobe CEP Extensions เรียบร้อย</span>';
+          aimCursorAt(rowDeploy, '4. ดับเบิลคลิก deploy-panel.bat (ครั้งเดียว)');
+        } else if (guideStep === 4) {
+          folderView.style.display = 'flex';
+          guideUrlText.textContent = '📂 C:\\Users\\USER\\Desktop\\premiere-pro-agent-chat';
+          guideUrlHint.textContent = 'Windows Explorer';
+          rowStart.classList.add('hotspot');
+          folderCmdBar.innerHTML = 'C:\\...\\premiere-pro-agent-chat&gt; <strong>start-bridge.bat</strong><br/><span style="color:#4ade80;">✓ Local Bridge พร้อมทำงานที่ http://127.0.0.1:47821</span>';
+          aimCursorAt(rowStart, '5. ดับเบิลคลิก start-bridge.bat เปิดค้างไว้');
+        } else {
+          premiereView.style.display = 'flex';
+          guideUrlText.textContent = '🎬 Adobe Premiere Pro (2025 / 2026 / 2027)';
+          guideUrlHint.textContent = 'Window > Extensions';
+          prExtItem.classList.add('hotspot');
+          aimCursorAt(prExtItem, '6. กดเปิด Antigravity Agent Chat ใช้ได้เลย!');
+        }
+      } else if (guideMode === 'update') {
+        if (guideStep === 0) {
+          folderView.style.display = 'flex';
+          guideUrlText.textContent = '📂 C:\\Users\\USER\\Desktop\\premiere-pro-agent-chat';
+          guideUrlHint.textContent = 'อัปเดต 1 คลิก • 0 Token';
+          rowUpdate.classList.add('hotspot');
+          folderCmdBar.innerHTML = 'C:\\...\\premiere-pro-agent-chat&gt; <strong>update.bat</strong><br/><span style="color:#93c5fd;">[1/3] ปิด Bridge เก่า → [2/3] ดึง GitHub ล่าสุด → [3/3] Deploy Panel ใหม่ (เสร็จใน 2.8 วิ ✓)</span>';
+          aimCursorAt(rowUpdate, '1. ดับเบิลคลิก update.bat (3 วิ • 0 Token)');
+        } else {
+          premiereView.style.display = 'flex';
+          guideUrlText.textContent = '🎬 Adobe Premiere Pro — ปิดแล้วเปิด Panel ใหม่';
+          guideUrlHint.textContent = 'อัปเดตเสร็จสมบูรณ์';
+          prExtItem.classList.add('hotspot');
+          aimCursorAt(prExtItem, '2. ปิด-เปิด Panel ใหม่ ใช้เวอร์ชันล่าสุดทันที!');
+        }
+      } else {
+        // ANTIGRAVITY SHORTCUT MODE
+        if (guideStep === 0) {
+          ghView.style.display = 'flex';
+          ghDropdown.classList.remove('open');
+          guideUrlText.textContent = '🔒 https://github.com/beackham-wip/premiere-pro-agent-chat';
+          guideUrlHint.textContent = 'Ctrl+C ก๊อปลิงก์นี้!';
+          guideUrlBar.classList.add('hotspot');
+          aimCursorAt(guideUrlBar, '1. ก๊อปลิงก์ GitHub ด้านบน (Ctrl+C)');
+        } else {
+          agyView.style.display = 'flex';
+          guideUrlText.textContent = '✦ Antigravity — วางลิงก์แล้วสั่งได้เลย (ทั้งติดตั้ง & อัปเดต)';
+          guideUrlHint.textContent = 'ง่ายที่สุด • 1 ประโยคจบ';
+          agySendBtn.classList.add('hotspot');
+          aimCursorAt(agySendBtn, '2. วางลิงก์ + พิมพ์ "ติดตั้งให้หน่อย" / "อัปเดตให้หน่อย" แล้วกดส่ง!', true);
+        }
+      }
+    }
+
+    function nextGuideStep() {
+      const maxStep = getStepLabels().length - 1;
+      if (guideStep < maxStep) { guideStep++; renderGuideState(); }
+    }
+
+    function jumpGuideStep(s) {
+      if (tourTimer) { clearInterval(tourTimer); tourTimer = null; }
+      guideStep = s;
+      renderGuideState();
+    }
+
+    function setAgyPrompt(type) {
+      const inp = document.getElementById('agyFakeInput');
+      const ub = document.getElementById('agyUserBubble');
+      const bb = document.getElementById('agyBotBubble');
+      if (type === 'install') {
+        const txt = 'ติดตั้งให้หน่อย https://github.com/beackham-wip/premiere-pro-agent-chat';
+        inp.value = txt;
+        ub.textContent = txt;
+        bb.innerHTML = '<strong style="color:#3cc678;">✓ Antigravity ติดตั้งให้ครบอัตโนมัติ:</strong><br/>1. Clone โปรเจกต์ → 2. ลง CEP Panel เข้า Premiere → 3. เปิด Bridge พร้อมใช้งาน!';
+      } else {
+        const txt = 'อัปเดตให้หน่อย https://github.com/beackham-wip/premiere-pro-agent-chat';
+        inp.value = txt;
+        ub.textContent = txt;
+        bb.innerHTML = '<strong style="color:#3cc678;">✓ Antigravity อัปเดตให้ครบอัตโนมัติ:</strong><br/>1. หยุด Bridge เก่า → 2. ดึงโค้ด v2.0.0 ล่าสุด → 3. Deploy ทับของเดิม + สตาร์ตใหม่ทันที!';
+      }
+    }
+
+    function flashAgyDone() {
+      const btn = document.getElementById('agySendBtn');
+      btn.textContent = '✓ ส่งแล้ว!';
+      setTimeout(() => { btn.textContent = '↑ ส่งให้ Antigravity'; }, 1200);
+    }
+
+    function playAutoTour() {
+      if (tourTimer) { clearInterval(tourTimer); tourTimer = null; }
+      const maxStep = getStepLabels().length - 1;
+      guideStep = 0;
+      renderGuideState();
+      tourTimer = setInterval(() => {
+        if (guideStep < maxStep) {
+          guideStep++;
+          renderGuideState();
+        } else {
+          clearInterval(tourTimer);
+          tourTimer = null;
+        }
+      }, 1900);
+    }
+
+    window.addEventListener('resize', () => {
+      if (currentSlide === 2) renderGuideState();
+    });
+
+    // ================= SLIDE 4: FEEDBACK SIMULATOR =================
+    function triggerIssue(kind) {
+      const label = document.getElementById('ghIssueLabel');
+      const title = document.getElementById('ghIssueTitle');
+      const body = document.getElementById('ghIssueBody');
+      const btn = document.getElementById('ghSubmitMock');
+      btn.textContent = '✓ Submit new issue';
+
+      if (kind === 'bug') {
+        label.textContent = '🐛 bug';
+        label.style.cssText = 'background:rgba(248,113,113,0.16);color:#fca5a5;border:1px solid rgba(248,113,113,0.4);padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;';
+        title.textContent = '[Bug v2.0.0] สร้าง Subsequence ไม่สำเร็จ (Bin 06_Parts)';
+        body.textContent = '### ข้อมูลระบบ (แนบอัตโนมัติ)\n- Plugin Version: v2.0.0\n- Premiere Pro: 2026 (Active)\n- Mode: Local Toolkit (0 Token)\n- Error: ERR_NO_ACTIVE_SEQ (Bin 06_Parts)';
+      } else if (kind === 'feature') {
+        label.textContent = '💡 enhancement';
+        label.style.cssText = 'background:rgba(78,142,247,0.18);color:#93c5fd;border:1px solid rgba(78,142,247,0.45);padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;';
+        title.textContent = '[Feature Request] เพิ่มปุ่มใส่ LUT อัตโนมัติใน Auto-Rough Cut';
+        body.textContent = '### ข้อเสนอแนะ\nอยากให้ติ๊กเลือกใส่ LUT ประจำลูกค้าต่อท้าย DeNoise ได้เลยครับ\n\n- Plugin Version: v2.0.0 (แนบอัตโนมัติ)';
+      } else {
+        label.textContent = '⭐ feedback';
+        label.style.cssText = 'background:rgba(60,198,120,0.16);color:#3cc678;border:1px solid rgba(60,198,120,0.4);padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;';
+        title.textContent = '[Feedback v2.0.0] ตัดเงียบ + Auto-Backup ไวมากครับ!';
+        body.textContent = '### ความคิดเห็นจากผู้ใช้จริง\nAuto-Rough Cut ช่วยประหยัดเวลาตัดคลิปติวได้เยอะมาก แถมมี 99_Backup สบายใจสุดๆ\n\n- Plugin Version: v2.0.0';
+      }
+    }
+
+    function submitMockIssue() {
+      document.getElementById('ghSubmitMock').textContent = '🎉 เปิด Issue บน GitHub แล้ว!';
+    }
+
+    goSlide(0);
+  </script>
+</body>
+</html>
