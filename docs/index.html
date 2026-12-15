@@ -919,11 +919,26 @@
     ::-webkit-scrollbar-thumb { background: #343946; border-radius: 999px; }
 
     @media (max-width: 960px) {
-      .slide { padding: 16px; }
+      .slide { padding: 14px 14px 18px; }
       .stat-strip { grid-template-columns: repeat(2, 1fr); }
       .flow-stage { grid-template-columns: 1fr; }
+      .flow-arrow { transform: rotate(90deg); margin: 4px 0; }
       .split-visual { grid-template-columns: 1fr; }
-      .folder-grid { grid-template-columns: repeat(2, 1fr); }
+      .arch-node { min-width: 150px; padding: 12px 14px; }
+      .arch-op { font-size: 20px; }
+    }
+
+    @media (max-width: 720px) {
+      .deck-nav { padding: 0 10px; gap: 6px; }
+      .nav-left { display: none; }
+      .nav-dots { overflow-x: auto; max-width: 68vw; scrollbar-width: none; }
+      .nav-dots::-webkit-scrollbar { display: none; }
+      .nav-dot { padding: 4px 9px; font-size: 11px; flex-shrink: 0; }
+      #fsBtn { display: none; }
+      .slide-title { font-size: 18px; }
+      .win-row { grid-template-columns: 24px 1.4fr 1fr; }
+      .win-row > span:nth-child(4) { display: none; }
+      .installer-body { grid-template-columns: 1fr; }
     }
   </style>
 </head>
