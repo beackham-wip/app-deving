@@ -12,7 +12,7 @@
       <div class="brand">
         <span class="status-dot" id="statusDot" title="Checking bridge..."></span>
         <div class="brand-text">
-          <span class="brand-title">Antigravity <small style="font-weight:500;color:#8f93a0;font-size:10px;">v2.0.0</small></span>
+          <span class="brand-title">Antigravity <small style="font-weight:500;color:#8f93a0;font-size:10px;">v2.0.1</small></span>
           <span class="brand-sub" id="statusText">กำลังเชื่อมต่อ...</span>
         </div>
       </div>
@@ -92,6 +92,10 @@
         </div>
 
         <div class="toolkit-grid" data-tk-pane="audio">
+          <button class="tool-card instant-btn" data-action="localAudioCeiling">
+            <span class="tc-title" id="tkAudioCeilingTitle">🎚️ คุมเสียง -6 dB</span>
+            <span class="tc-desc">ลดคลิปที่เกินสีเหลืองอัตโนมัติ</span>
+          </button>
           <button class="tool-card instant-btn" data-action="quickCleanAudioOnTimeline">
             <span class="tc-title">🧼 คลีนเสียง</span>
             <span class="tc-desc">DeNoise บน Timeline</span>
@@ -221,6 +225,10 @@
         <label class="setting-field">
           <span>ความไว Beat (1.1–2.0)</span>
           <input type="number" id="setBeatSens" class="preset-input small" min="1.10" max="2.00" step="0.05" value="1.35" />
+        </label>
+        <label class="setting-field">
+          <span>เพดานเสียงสูงสุด (dB)</span>
+          <input type="number" id="setAudioCeilingDb" class="preset-input small" min="-24" max="-1" step="1" value="-6" />
         </label>
       </div>
       <label class="pipe-check"><input type="checkbox" id="setAutoBackup" checked /> 🛡️ สำรอง Sequence ก่อนตัดอัตโนมัติ (99_Backup)</label>
@@ -413,6 +421,7 @@
       </div>
 
       <div class="instant-bar tool-pane" data-pane="audio" title="คำสั่งจัดการเสียงบนเครื่อง (0 Token)">
+        <button class="instant-btn" data-action="localAudioCeiling" id="barAudioCeilingBtn">🎚️ คุมเสียง -6 dB</button>
         <button class="instant-btn" data-action="quickCleanAudioOnTimeline">🧼 คลีนเสียง</button>
         <button class="instant-btn" data-action="quickAddAudioCrossfade">✨ Crossfade</button>
         <button class="instant-btn" data-action="localBeats">🎵 Beat Markers</button>

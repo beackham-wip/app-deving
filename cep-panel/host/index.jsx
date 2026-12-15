@@ -1940,3 +1940,144 @@ function quickRestoreSequenceBackup(payloadJson) {
         return JSON.stringify({ ok: false, message: "กู้คืน Sequence สำรองไม่สำเร็จ: " + String(err) });
     }
 }
+
+function quickGetAudioClipsForPeakCheck() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var seq = proj.activeSequence;
+        var REF_0DB = 0.17782794;
+
+        var hasSelected = false;
+        for (var a = 0; a < seq.audioTracks.numTracks; a++) {
+            var at = seq.audioTracks[a];
+            for (var c = 0; c < at.clips.numItems; c++) {
+                if (at.clips[c].isSelected()) {
+                    hasSelected = true;
+                    break;
+                }
+            }
+            if (hasSelected) break;
+        }
+
+        var clips = [];
+        var scopeLabel = hasSelected ? "คลิปเสียงที่เลือก" : "คลิปเสียงทุกแทร็กที่เปิดอยู่";
+
+        for (var ti = 0; ti < seq.audioTracks.numTracks; ti++) {
+            var track = seq.audioTracks[ti];
+            try { if (track.isLocked && track.isLocked()) continue; } catch (e1) {}
+            try { if (!hasSelected && track.isMuted && track.isMuted()) continue; } catch (e2) {}
+
+            for (var ci = 0; ci < track.clips.numItems; ci++) {
+                var clip = track.clips[ci];
+                if (hasSelected && !clip.isSelected()) continue;
+                var mp = "";
+                try {
+                    if (clip.projectItem && clip.projectItem.getMediaPath) {
+                        mp = String(clip.projectItem.getMediaPath() || "");
+                    }
+                } catch (e3) {}
+                if (!mp) continue;
+
+                var currentVolumeDb = 0.0;
+                if (clip.components) {
+                    for (var compI = 0; compI < clip.components.numItems; compI++) {
+                        var comp = clip.components[compI];
+                        if (String(comp.displayName) === "Volume" && comp.properties) {
+                            for (var p = 0; p < comp.properties.numItems; p++) {
+                                var prop = comp.properties[p];
+                                if (String(prop.displayName) === "Level") {
+                                    var cur = Number(prop.getValue());
+                                    if (cur <= 0.00001) {
+                                        currentVolumeDb = -96.0;
+                                    } else {
+                                        currentVolumeDb = Math.round((20 * Math.log(cur / REF_0DB) / Math.LN10) * 100) / 100;
+                                    }
+                                    break;
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                var inSec = 0;
+                var outSec = 0;
+                try { if (clip.inPoint) inSec = Number(clip.inPoint.seconds || 0); } catch (e4) {}
+                try { if (clip.outPoint) outSec = Number(clip.outPoint.seconds || 0); } catch (e5) {}
+
+                clips.push({
+                    trackIndex: ti,
+                    clipIndex: ci,
+                    name: String(clip.name || ""),
+                    mediaPath: mp,
+                    inSec: inSec,
+                    outSec: outSec,
+                    currentVolumeDb: currentVolumeDb
+                });
+            }
+        }
+
+        if (!clips.length) {
+            return JSON.stringify({ ok: false, message: "ไม่พบคลิปเสียงบน Timeline ที่มีไฟล์สื่อ" });
+        }
+
+        return JSON.stringify({
+            ok: true,
+            scopeLabel: scopeLabel,
+            clips: clips
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "อ่านคลิปเสียงไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickApplyAudioPeakCeiling(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var data = JSON.parse(payloadJson);
+        var adjustments = data.adjustments || [];
+        var seq = proj.activeSequence;
+        var REF_0DB = 0.17782794;
+        var updated = 0;
+
+        for (var i = 0; i < adjustments.length; i++) {
+            var adj = adjustments[i];
+            var ti = parseInt(adj.trackIndex, 10);
+            var ci = parseInt(adj.clipIndex, 10);
+            if (isNaN(ti) || isNaN(ci) || ti < 0 || ti >= seq.audioTracks.numTracks) continue;
+            var track = seq.audioTracks[ti];
+            if (!track || ci < 0 || ci >= track.clips.numItems) continue;
+            var clip = track.clips[ci];
+            if (!clip || !clip.components) continue;
+
+            var targetVolDb = Number(adj.newVolumeDb);
+            if (isNaN(targetVolDb)) continue;
+            var nextVal = Math.max(0.0, Math.min(1.0, REF_0DB * Math.pow(10, targetVolDb / 20)));
+
+            for (var compI = 0; compI < clip.components.numItems; compI++) {
+                var comp = clip.components[compI];
+                if (String(comp.displayName) === "Volume" && comp.properties) {
+                    for (var p = 0; p < comp.properties.numItems; p++) {
+                        var prop = comp.properties[p];
+                        if (String(prop.displayName) === "Level") {
+                            prop.setValue(nextVal, true);
+                            updated++;
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        return JSON.stringify({ ok: true, updated: updated });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ปรับเพดานเสียงไม่สำเร็จ: " + String(err) });
+    }
+}

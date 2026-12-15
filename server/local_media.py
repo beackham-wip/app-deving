@@ -821,9 +821,98 @@ def run_beat_detect(media_path: str, sensitivity: float = 1.35, min_gap_sec: flo
     }
 
 
+def _measure_volume_peak(media_path: str, in_sec=None, out_sec=None):
+    cmd = ["ffmpeg", "-hide_banner", "-nostats"]
+    if in_sec is not None and out_sec is not None:
+        dur = float(out_sec) - float(in_sec)
+        if dur > 0.05:
+            cmd += ["-ss", f"{max(0.0, float(in_sec)):.3f}", "-t", f"{dur:.3f}"]
+    cmd += ["-i", str(media_path), "-vn", "-af", "volumedetect", "-f", "null", "-"]
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    stderr = proc.stderr or ""
+    m_max = re.search(r"max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", stderr)
+    m_mean = re.search(r"mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", stderr)
+    max_db = float(m_max.group(1)) if m_max else None
+    mean_db = float(m_mean.group(1)) if m_mean else None
+    return max_db, mean_db
+
+
+def run_audio_peak_check(spec_json_path: str):
+    """Measure max_volume / mean_volume (dB) for timeline clips via FFmpeg volumedetect (0-Token)."""
+    if not spec_json_path or not os.path.exists(spec_json_path):
+        return {"ok": False, "error": f"ไม่พบไฟล์รายการคลิป: {spec_json_path}"}
+    try:
+        with open(spec_json_path, "r", encoding="utf-8") as f:
+            spec = json.load(f)
+    except Exception as e:
+        return {"ok": False, "error": f"อ่านรายการคลิปไม่สำเร็จ: {e}"}
+
+    clips = spec.get("clips") or []
+    if not clips:
+        return {"ok": False, "error": "ไม่มีคลิปเสียงสำหรับตรวจระดับเสียง"}
+
+    per_clip_mode = len(clips) <= 20
+    results = []
+    cache = {}
+
+    if per_clip_mode:
+        total = len(clips)
+        for idx, c in enumerate(clips):
+            pct = min(96, int(10 + 86 * (idx / max(1, total))))
+            emit_progress(pct, f"กำลังวัดยอดเสียงคลิป {idx + 1}/{total}...")
+            mp = str(c.get("mediaPath") or "")
+            if not mp or not os.path.exists(mp):
+                continue
+            in_s = c.get("inSec")
+            out_s = c.get("outSec")
+            key = (mp, round(float(in_s), 2) if in_s is not None else None, round(float(out_s), 2) if out_s is not None else None)
+            if key not in cache:
+                cache[key] = _measure_volume_peak(mp, in_s, out_s)
+            max_db, mean_db = cache[key]
+            results.append({
+                "trackIndex": c.get("trackIndex", 0),
+                "clipIndex": c.get("clipIndex", 0),
+                "name": c.get("name", ""),
+                "sourceMaxDb": max_db,
+                "sourceMeanDb": mean_db,
+            })
+    else:
+        unique_paths = []
+        seen = set()
+        for c in clips:
+            mp = str(c.get("mediaPath") or "")
+            if mp and mp not in seen and os.path.exists(mp):
+                seen.add(mp)
+                unique_paths.append(mp)
+        total_u = max(1, len(unique_paths))
+        for idx, mp in enumerate(unique_paths):
+            pct = min(96, int(10 + 86 * (idx / total_u)))
+            emit_progress(pct, f"กำลังวัดยอดเสียงไฟล์ {idx + 1}/{total_u} ({os.path.basename(mp)})...")
+            cache[mp] = _measure_volume_peak(mp)
+        for c in clips:
+            mp = str(c.get("mediaPath") or "")
+            if mp in cache:
+                max_db, mean_db = cache[mp]
+                results.append({
+                    "trackIndex": c.get("trackIndex", 0),
+                    "clipIndex": c.get("clipIndex", 0),
+                    "name": c.get("name", ""),
+                    "sourceMaxDb": max_db,
+                    "sourceMeanDb": mean_db,
+                })
+
+    emit_progress(100, f"วัดยอดเสียงเสร็จสิ้น ({len(results)} คลิป)")
+    return {
+        "ok": True,
+        "mode": "per_clip" if per_clip_mode else "per_file",
+        "count": len(results),
+        "results": results,
+    }
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 3:
-        print(json.dumps({"ok": False, "error": "Usage: local_media.py <silence|srt|jumpcut|fillers|clean_audio> <media_path>"}, ensure_ascii=False))
+        print(json.dumps({"ok": False, "error": "Usage: local_media.py <silence|srt|jumpcut|fillers|clean_audio|audio_peaks> <media_path>"}, ensure_ascii=False))
         sys.exit(1)
 
     action = sys.argv[1]
@@ -860,6 +949,8 @@ if __name__ == "__main__":
         sens = float(sys.argv[3]) if len(sys.argv) > 3 else 1.35
         gap = float(sys.argv[4]) if len(sys.argv) > 4 else 0.28
         res = run_beat_detect(media_path, sens, gap)
+    elif action == "audio_peaks":
+        res = run_audio_peak_check(media_path)
     else:
         res = {"ok": False, "error": f"Unknown action: {action}"}
 

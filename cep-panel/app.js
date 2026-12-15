@@ -86,6 +86,9 @@
   const setVadThresh = document.getElementById("setVadThresh");
   const setVadMinMs = document.getElementById("setVadMinMs");
   const setBeatSens = document.getElementById("setBeatSens");
+  const setAudioCeilingDb = document.getElementById("setAudioCeilingDb");
+  const tkAudioCeilingTitle = document.getElementById("tkAudioCeilingTitle");
+  const barAudioCeilingBtn = document.getElementById("barAudioCeilingBtn");
   const setAutoBackup = document.getElementById("setAutoBackup");
   const setFillerWords = document.getElementById("setFillerWords");
   const searchToggleBtn = document.getElementById("searchToggleBtn");
@@ -132,7 +135,7 @@
     const finalTitle = `${prefix} ${title || (errorText ? errorText.slice(0, 60) : "ฟีดแบกจากผู้ใช้งาน")}`.trim();
 
     const envLines = [
-      `- **App:** Antigravity Agent Chat v2.0.0 (Premiere Pro CEP)`,
+      `- **App:** Antigravity Agent Chat v2.0.1 (Premiere Pro CEP)`,
       `- **Premiere Context:** ${premiereContextText ? premiereContextText.textContent : "unknown"}`,
       `- **Platform:** ${navigator.platform || "Windows"}`,
     ];
@@ -162,6 +165,7 @@
     vadThreshold: 0.50,
     vadMinSilenceMs: 500,
     beatSensitivity: 1.35,
+    audioCeilingDb: -6,
     autoBackup: true,
     fillerWords: "เอ่อ, อ่า, อ้า, อืม, อือ, เออ, เอ๊ะ, แบบว่า, ก็คือ, คือแบบ, คือว่า, อย่างเงี้ย, อย่างงี้, อะไรอย่างเงี้ย, ประมาณว่า, um, uh, erm, hmm",
   };
@@ -170,12 +174,16 @@
     try {
       const raw = JSON.parse(localStorage.getItem("agy_edit_settings") || "null");
       if (raw && typeof raw === "object") {
+        const parsedCeiling = Number(raw.audioCeilingDb);
         return {
           padSec: Number(raw.padSec) || DEFAULT_EDIT_SETTINGS.padSec,
           zoomScale: Number(raw.zoomScale) || DEFAULT_EDIT_SETTINGS.zoomScale,
           vadThreshold: Number(raw.vadThreshold) || DEFAULT_EDIT_SETTINGS.vadThreshold,
           vadMinSilenceMs: Number(raw.vadMinSilenceMs) || DEFAULT_EDIT_SETTINGS.vadMinSilenceMs,
           beatSensitivity: Number(raw.beatSensitivity) || DEFAULT_EDIT_SETTINGS.beatSensitivity,
+          audioCeilingDb: !isNaN(parsedCeiling) && parsedCeiling <= -1 && parsedCeiling >= -24
+            ? parsedCeiling
+            : DEFAULT_EDIT_SETTINGS.audioCeilingDb,
           autoBackup: typeof raw.autoBackup === "boolean" ? raw.autoBackup : true,
           fillerWords: typeof raw.fillerWords === "string" && raw.fillerWords.trim()
             ? raw.fillerWords.trim()
@@ -193,17 +201,22 @@
     if (setVadThresh) setVadThresh.value = String(s.vadThreshold);
     if (setVadMinMs) setVadMinMs.value = String(s.vadMinSilenceMs);
     if (setBeatSens) setBeatSens.value = String(s.beatSensitivity);
+    if (setAudioCeilingDb) setAudioCeilingDb.value = String(s.audioCeilingDb);
+    if (tkAudioCeilingTitle) tkAudioCeilingTitle.textContent = `🎚️ คุมเสียง ${s.audioCeilingDb} dB`;
+    if (barAudioCeilingBtn) barAudioCeilingBtn.textContent = `🎚️ คุมเสียง ${s.audioCeilingDb} dB`;
     if (setAutoBackup) setAutoBackup.checked = s.autoBackup !== false;
     if (setFillerWords) setFillerWords.value = s.fillerWords;
   }
 
   function saveEditSettingsFromUI() {
+    const rawCeil = Number(setAudioCeilingDb && setAudioCeilingDb.value);
     const next = {
       padSec: Math.max(0.02, Math.min(0.40, Number(setPadSec && setPadSec.value) || 0.10)),
       zoomScale: Math.max(104, Math.min(135, Math.round(Number(setZoomScale && setZoomScale.value) || 112))),
       vadThreshold: Math.max(0.25, Math.min(0.85, Number(setVadThresh && setVadThresh.value) || 0.50)),
       vadMinSilenceMs: Math.max(250, Math.min(1500, Math.round(Number(setVadMinMs && setVadMinMs.value) || 500))),
       beatSensitivity: Math.max(1.10, Math.min(2.00, Number(setBeatSens && setBeatSens.value) || 1.35)),
+      audioCeilingDb: !isNaN(rawCeil) ? Math.max(-24, Math.min(-1, rawCeil)) : -6,
       autoBackup: setAutoBackup ? Boolean(setAutoBackup.checked) : true,
       fillerWords: (setFillerWords && setFillerWords.value.trim()) || DEFAULT_EDIT_SETTINGS.fillerWords,
     };
@@ -690,6 +703,12 @@
     if (/^(จับจังหวะเพลง|ปัก\s*beat|beat\s*detect|beat\s*markers?|จังหวะเพลง)$/.test(t)) {
       return { type: "local", action: "localBeats", label: "ปัก Marker ตามจังหวะเพลง (Beat Detect)" };
     }
+    const mCeiling = t.match(/^(?:คุมเสียง|จำกัดเสียง|กันเสียงแตก|เสียงเกินสีเหลือง|ปรับเสียงไม่เกิน|ลดเสียงไม่เกิน|audio\s*ceiling|peak\s*limit|limit\s*audio)(?:\s*(?:ไม่เกิน|ที่|<=?)?\s*(-?\d+(?:\.\d+)?)\s*(?:db)?)?$/);
+    if (mCeiling) {
+      const customDb = mCeiling[1] !== undefined ? -Math.abs(Number(mCeiling[1])) : null;
+      const targetDb = customDb !== null && customDb <= -1 && customDb >= -24 ? customDb : getEditSettings().audioCeilingDb;
+      return { type: "local", action: "localAudioCeiling", arg: { targetDb }, label: `คุมเสียงไม่เกิน ${targetDb} dB` };
+    }
     if (/^(จับเทคซ้ำ|จับเทคพูดซ้ำ|เทคซ้ำ|repeated\s*takes?)$/.test(t)) {
       return { type: "takes", label: "จับเทคพูดซ้ำ (0 Token)" };
     }
@@ -901,7 +920,7 @@
       } else if (routed.type === "jsx_json") {
         await runInstantActionWithArg(routed.fn, JSON.stringify(routed.arg), trimmed);
       } else if (routed.type === "local") {
-        await runLocalWorkflow(routed.action, trimmed);
+        await runLocalWorkflow(routed.action, trimmed, routed.arg);
       } else if (routed.type === "pipeline") {
         await runAutoRoughCutPipeline();
       } else if (routed.type === "split") {
@@ -1107,7 +1126,7 @@
     }
   }
 
-  async function runLocalWorkflow(action, label) {
+  async function runLocalWorkflow(action, label, extraArg) {
     if (isStreaming) return;
     const t0 = performance.now();
     appendUserMessage(`⚡ ${label}`);
@@ -1120,7 +1139,7 @@
     setStreamingState(true);
     try {
       let clipInfo = null;
-      if (action !== "localJumpcut" && action !== "localFillers" && action !== "localVadCut" && action !== "localBeats") {
+      if (action !== "localJumpcut" && action !== "localFillers" && action !== "localVadCut" && action !== "localBeats" && action !== "localAudioCeiling") {
         msgUI.addTool("อ่านไฟล์สื่อของคลิปที่เลือกใน Premiere Pro");
         const clipRaw = await evalExtendScript("quickGetTargetClipMedia()");
         clipInfo = JSON.parse(clipRaw || "{}");
@@ -1446,6 +1465,97 @@
           `*(ปรับความไวจับจังหวะเพิ่ม/ลดได้ที่ปุ่ม ⚙ มุมขวาบนครับ)*`
         );
         msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Beat Detect Local)`, true);
+      } else if (action === "localAudioCeiling") {
+        const targetDb = (extraArg && typeof extraArg.targetDb === "number")
+          ? extraArg.targetDb
+          : getEditSettings().audioCeilingDb;
+        msgUI.addTool("อ่านรายการคลิปเสียงและระดับ Volume ปัจจุบัน...");
+        const listRes = await evalExtendScriptJson("quickGetAudioClipsForPeakCheck()");
+        if (!listRes || !listRes.ok || !Array.isArray(listRes.clips) || !listRes.clips.length) {
+          msgUI.setError((listRes && listRes.message) || "ไม่พบคลิปเสียงบน Timeline");
+          return;
+        }
+        msgUI.addTool(`FFmpeg วัดยอดเสียงจริง (${listRes.clips.length} คลิป • เพดาน ${targetDb} dB)`);
+        msgUI.startProgress(`กำลังวัดระดับเสียงสูงสุด (${listRes.clips.length} คลิป)...`, { pollLocal: true });
+        const res = await fetch(`${BRIDGE_URL}/local/audio_peaks`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clips: listRes.clips }),
+        });
+        const pData = await res.json();
+        if (!pData || !pData.ok) {
+          msgUI.setError((pData && pData.error) || "วัดยอดเสียงไม่สำเร็จ");
+          return;
+        }
+
+        const clipLookup = new Map();
+        for (const c of listRes.clips) {
+          clipLookup.set(`${c.trackIndex}:${c.clipIndex}`, c);
+        }
+
+        const adjustments = [];
+        let maxPeakBefore = null;
+        let maxDropDb = 0;
+        let safeCount = 0;
+        let highDynamicRange = false;
+
+        for (const r of (pData.results || [])) {
+          if (r.sourceMaxDb === null || r.sourceMaxDb === undefined) continue;
+          const orig = clipLookup.get(`${r.trackIndex}:${r.clipIndex}`);
+          if (!orig) continue;
+          const curVolDb = Number(orig.currentVolumeDb || 0);
+          const effectivePeak = Math.round((Number(r.sourceMaxDb) + curVolDb) * 100) / 100;
+          if (maxPeakBefore === null || effectivePeak > maxPeakBefore) {
+            maxPeakBefore = effectivePeak;
+          }
+          if (r.sourceMeanDb !== null && r.sourceMeanDb !== undefined && (r.sourceMaxDb - r.sourceMeanDb) > 20) {
+            highDynamicRange = true;
+          }
+          if (effectivePeak > targetDb + 0.05) {
+            const deltaDb = Math.round((targetDb - effectivePeak) * 100) / 100;
+            const newVolDb = Math.round((curVolDb + deltaDb) * 100) / 100;
+            if (Math.abs(deltaDb) > maxDropDb) maxDropDb = Math.abs(deltaDb);
+            adjustments.push({
+              trackIndex: r.trackIndex,
+              clipIndex: r.clipIndex,
+              name: r.name,
+              effectivePeak,
+              deltaDb,
+              newVolumeDb: newVolDb,
+            });
+          } else {
+            safeCount++;
+          }
+        }
+
+        const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
+        if (!adjustments.length) {
+          const peakTxt = maxPeakBefore !== null ? ` (ยอดสูงสุด **${maxPeakBefore} dB**)` : "";
+          msgUI.appendToken(
+            `✅ เสียงทุกคลิป (${listRes.scopeLabel} • ${listRes.clips.length} คลิป) อยู่ในเกณฑ์ไม่เกิน **${targetDb} dB** แล้ว${peakTxt}\n` +
+            `ไม่ต้องปรับลดเพิ่มเติมครับ *(เปลี่ยนเพดาน dB ได้ที่ปุ่ม ⚙ มุมขวาบน)*`
+          );
+          msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Audio Peak Check)`, true);
+        } else {
+          msgUI.updateProgress(`กำลังลดระดับเสียง ${adjustments.length} คลิป ไม่ให้เกิน ${targetDb} dB...`, 95);
+          const applyRes = await evalExtendScriptJson(
+            `quickApplyAudioPeakCeiling(${JSON.stringify(JSON.stringify({ adjustments }))})`
+          );
+          if (!applyRes || !applyRes.ok) {
+            msgUI.setError((applyRes && applyRes.message) || "ปรับระดับเสียงไม่สำเร็จ");
+            return;
+          }
+          const tip = highDynamicRange
+            ? `\n💡 *หมายเหตุ: คลิปนี้มีบางช่วงดังโดดกว่าเสียงพูดปกติค่อนข้างมาก หากฟังแล้วเบาลงสามารถเพิ่มความดังได้ใน Audio Track Mixer → Hard Limiter (-6 dB)*`
+            : "";
+          msgUI.appendToken(
+            `🎚️ **คุมเสียงไม่เกิน ${targetDb} dB เรียบร้อยแล้ว!** (${listRes.scopeLabel})\n` +
+            `• ลดเสียงคลิปที่เกินสีเหลือง: **${applyRes.updated} คลิป** (ยอดสูงสุดเดิม **${maxPeakBefore} dB** → **${targetDb} dB**, ลดมากสุด -${maxDropDb.toFixed(1)} dB)\n` +
+            `• คลิปที่เสียงปกติอยู่แล้ว: **${safeCount} คลิป**\n` +
+            `*(กด Ctrl+Z ย้อนได้ • เปลี่ยนเพดาน dB ได้ที่ปุ่ม ⚙ มุมขวาบน)*${tip}`
+          );
+          msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Audio Ceiling ${targetDb} dB)`, true);
+        }
       }
       refreshPremiereContext();
     } catch (e) {
@@ -3421,7 +3531,7 @@
       if (!action) return;
       const titleEl = btn.querySelector(".tc-title");
       const btnLabel = titleEl ? titleEl.textContent.trim() : btn.textContent.trim();
-      if (action === "localSilence" || action === "localSrt" || action === "localJumpcut" || action === "localVadCut" || action === "localFillers" || action === "localCleanAudio" || action === "localBeats") {
+      if (action === "localSilence" || action === "localSrt" || action === "localJumpcut" || action === "localVadCut" || action === "localFillers" || action === "localCleanAudio" || action === "localBeats" || action === "localAudioCeiling") {
         runLocalWorkflow(action, btnLabel);
       } else if (action === "quickPunchInZoom") {
         runInstantActionWithArg("quickPunchInZoom", getEditSettings().zoomScale, btnLabel);
@@ -3432,6 +3542,7 @@
   });
 
   // Init
+  populateEditSettingsUI();
   updateSessionTokenUI();
   checkBridgeHealth();
   loadPresetsFromBridge();

@@ -1,5 +1,6 @@
 const http = require("http");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { spawn, execFile, execFileSync } = require("child_process");
 
@@ -640,6 +641,29 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, result);
     } catch (e) {
       sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/local/audio_peaks") {
+    let tmpFile = null;
+    try {
+      const body = JSON.parse(await readBody(req));
+      const clips = Array.isArray(body.clips) ? body.clips : [];
+      if (!clips.length) {
+        sendJson(res, 400, { ok: false, error: "ไม่มีคลิปเสียงให้ตรวจ" });
+        return;
+      }
+      tmpFile = path.join(os.tmpdir(), `agy_peaks_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.json`);
+      fs.writeFileSync(tmpFile, JSON.stringify({ clips }), "utf8");
+      const result = await runLocalMedia(["audio_peaks", tmpFile]);
+      sendJson(res, 200, result);
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    } finally {
+      if (tmpFile) {
+        try { fs.unlinkSync(tmpFile); } catch (_) {}
+      }
     }
     return;
   }
