@@ -374,7 +374,207 @@
     .progress-track { width: 100%; height: 5px; background: #14161b; border-radius: 999px; overflow: hidden; margin-top: 6px; }
     .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #3cc678, #4e8ef7); transition: width 0.25s ease; }
 
-    /* ================= SLIDE 3: GITHUB GUIDED WALKTHROUGH ================= */
+    /* ================= SLIDE 3 (NEW): REAL USAGE TIMELINE DEMO ================= */
+    .usage-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 1160px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .usage-grid {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 16px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .settings-card {
+      background: #1b1d24;
+      border: 1px solid #303545;
+      border-radius: 13px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .set-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .set-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .set-field input {
+      background: #12141a;
+      border: 1px solid #313747;
+      border-radius: 7px;
+      padding: 6px 8px;
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 700;
+      width: 100%;
+    }
+
+    .tl-studio {
+      background: #16181e;
+      border: 1px solid #2e3444;
+      border-radius: 13px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .tl-topbar {
+      background: #1f222b;
+      border-bottom: 1px solid #2d3240;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .tl-tracks {
+      flex: 1;
+      padding: 16px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .tl-ruler {
+      display: flex;
+      justify-content: space-between;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 10.5px;
+      color: #7c879e;
+      padding: 0 4px 4px 42px;
+      border-bottom: 1px solid #282d3a;
+    }
+
+    .tl-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tl-tag {
+      width: 34px;
+      height: 46px;
+      background: #222631;
+      border: 1px solid #323849;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #a9b4c9;
+      flex-shrink: 0;
+    }
+
+    .tl-lane {
+      flex: 1;
+      height: 52px;
+      background: #111318;
+      border: 1px solid #262b38;
+      border-radius: 7px;
+      padding: 4px;
+      display: flex;
+      align-items: stretch;
+      gap: 3px;
+      overflow: hidden;
+      transition: all 0.35s ease;
+    }
+
+    .tl-seg {
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: all 0.4s cubic-bezier(.22,1,.36,1);
+      position: relative;
+    }
+
+    .tl-seg.v-speech {
+      background: linear-gradient(180deg, #3b6fb6, #2b528a);
+      border: 1px solid #5990db;
+      color: #eef5ff;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .tl-seg.v-silent {
+      background: rgba(248, 113, 113, 0.16);
+      border: 1px dashed rgba(248, 113, 113, 0.55);
+      color: #fca5a5;
+      font-size: 10px;
+    }
+
+    .tl-seg.a-speech {
+      background: linear-gradient(180deg, #277a54, #1c5c3f);
+      border: 1px solid #3cc678;
+      padding: 0 4px;
+      gap: 2px;
+    }
+
+    .tl-seg.a-silent {
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px dashed rgba(248, 113, 113, 0.45);
+      padding: 0 4px;
+      gap: 2px;
+    }
+
+    .tl-seg.cut-away {
+      flex-grow: 0 !important;
+      width: 0 !important;
+      min-width: 0 !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      border-width: 0 !important;
+      opacity: 0;
+    }
+
+    .wf-bar {
+      width: 3px;
+      border-radius: 2px;
+      background: rgba(220, 255, 235, 0.85);
+    }
+
+    .wf-bar.flat {
+      height: 3px !important;
+      background: rgba(248, 113, 113, 0.55);
+    }
+
+    .tl-bottombar {
+      background: #1b1e27;
+      border-top: 1px solid #2b3140;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* ================= SLIDE 4: GITHUB GUIDED WALKTHROUGH ================= */
     .guide-shell {
       flex: 1;
       display: flex;
@@ -924,6 +1124,7 @@
       .flow-stage { grid-template-columns: 1fr; }
       .flow-arrow { transform: rotate(90deg); margin: 4px 0; }
       .split-visual { grid-template-columns: 1fr; }
+      .usage-grid { grid-template-columns: 1fr; }
       .arch-node { min-width: 150px; padding: 12px 14px; }
       .arch-op { font-size: 20px; }
     }
@@ -1263,8 +1464,120 @@
         </div>
       </section>
 
-      <!-- ==================== SLIDE 3: INSTALL & UPDATE (REAL PC + GITHUB LIGHT WALKTHROUGH) ==================== -->
+      <!-- ==================== SLIDE 3 (NEW): REAL USAGE (SETTINGS -> CUT SILENCE -> 1-CLICK UNDO) ==================== -->
       <section class="slide" data-slide="2">
+        <div class="slide-top" style="margin-bottom:10px;padding-bottom:8px;">
+          <h1 class="slide-title">การใช้จริง: ⚙️ ตั้งค่าก่อนตัด → ✂️ ตัดเงียบทิ้ง → ↩️ ย้อนกลับ 1-Click</h1>
+          <button class="btn-primary" onclick="playUsageAuto()" style="padding:6px 13px;font-size:12px;">▶ เล่นตัวอย่างครบ 3 ขั้น</button>
+        </div>
+
+        <div class="usage-wrap">
+          <div class="usage-grid">
+            <!-- LEFT: Real Edit Settings Panel -->
+            <div class="settings-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:14px;font-weight:700;">⚙️ 1. ตั้งค่าก่อนตัด</span>
+                <span class="badge green" style="font-size:10.5px;">0 Token</span>
+              </div>
+
+              <div class="set-grid">
+                <label class="set-field">
+                  <span>เว้นหายใจ (วิ)</span>
+                  <input id="usePadInput" type="number" step="0.02" value="0.10" />
+                </label>
+                <label class="set-field">
+                  <span>ซูมสลับคัต (%)</span>
+                  <input id="useZoomInput" type="number" step="1" value="112" />
+                </label>
+                <label class="set-field">
+                  <span>ความไว VAD</span>
+                  <input id="useVadInput" type="number" step="0.05" value="0.50" />
+                </label>
+                <label class="set-field">
+                  <span>เงียบขั้นต่ำ (ms)</span>
+                  <input id="useMinMsInput" type="number" step="50" value="500" />
+                </label>
+              </div>
+
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#d6f5e3;background:rgba(60,198,120,0.1);border:1px solid rgba(60,198,120,0.35);padding:8px 10px;border-radius:8px;cursor:pointer;">
+                <input id="useBackupChk" type="checkbox" checked />
+                <span>🛡️ สำรอง Sequence อัตโนมัติ (<code>99_Backup</code>)</span>
+              </label>
+
+              <div class="set-field">
+                <span>🗣️ คำติดปากที่ให้ตัดออก</span>
+                <input type="text" value="เอ่อ, อ่า, อืม, แบบว่า, ก็คือ" style="font-weight:500;font-size:12px;" />
+              </div>
+
+              <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;">
+                <button id="useCutBtn" class="btn-primary hotspot" onclick="runUsageCut()" style="width:100%;padding:10px;">
+                  ✂️ 2. กดตัดเงียบทิ้ง (รันบน GPU)
+                </button>
+                <button id="useUndoBtn" class="btn-blue" onclick="runUsageUndo()" disabled style="width:100%;padding:9px;opacity:0.45;cursor:not-allowed;">
+                  ↩️ 3. ย้อนกลับก่อนตัด (กู้จาก 99_Backup)
+                </button>
+              </div>
+            </div>
+
+            <!-- RIGHT: Interactive Premiere Timeline Visualizer -->
+            <div class="tl-studio">
+              <div class="tl-topbar">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <strong>🎬 Timeline: Sequence 01</strong>
+                  <span id="useDurBadge" class="badge blue">⏱️ 01:40 (ไฟล์ดิบ)</span>
+                </div>
+                <div id="useBackupBadge" class="badge" style="background:#232734;color:#8f9bb0;border:1px solid #353c4f;">
+                  🗂️ 99_Backup: รอสำรองก่อนตัด
+                </div>
+              </div>
+
+              <div class="tl-tracks">
+                <div class="tl-ruler" id="useRuler">
+                  <span>00:00</span><span>00:25</span><span>00:50</span><span>01:15</span><span>01:40</span>
+                </div>
+
+                <!-- V1 Video Track -->
+                <div class="tl-row">
+                  <div class="tl-tag">V1</div>
+                  <div class="tl-lane" id="useLaneV1">
+                    <div class="tl-seg v-speech" style="flex:2.2;">พูดช่วงที่ 1</div>
+                    <div class="tl-seg v-silent" style="flex:1.1;">เงียบ 9วิ</div>
+                    <div class="tl-seg v-speech" style="flex:2.0;">พูดช่วงที่ 2</div>
+                    <div class="tl-seg v-silent" style="flex:1.3;">เอ่อ / เงียบ</div>
+                    <div class="tl-seg v-speech" style="flex:2.4;">พูดช่วงที่ 3</div>
+                    <div class="tl-seg v-silent" style="flex:1.0;">เงียบ 8วิ</div>
+                    <div class="tl-seg v-speech" style="flex:1.8;">สรุปท้ายคลิป</div>
+                  </div>
+                </div>
+
+                <!-- A1 Audio Waveform Track -->
+                <div class="tl-row">
+                  <div class="tl-tag">A1</div>
+                  <div class="tl-lane" id="useLaneA1">
+                    <div class="tl-seg a-speech" style="flex:2.2;" data-wf="speech"></div>
+                    <div class="tl-seg a-silent" style="flex:1.1;" data-wf="silent"></div>
+                    <div class="tl-seg a-speech" style="flex:2.0;" data-wf="speech"></div>
+                    <div class="tl-seg a-silent" style="flex:1.3;" data-wf="silent"></div>
+                    <div class="tl-seg a-speech" style="flex:2.4;" data-wf="speech"></div>
+                    <div class="tl-seg a-silent" style="flex:1.0;" data-wf="silent"></div>
+                    <div class="tl-seg a-speech" style="flex:1.8;" data-wf="speech"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tl-bottombar">
+                <div id="useStatusMsg" style="font-size:13px;color:#d6ddeb;">
+                  👉 <strong>ลองกดปุ่มสีเขียว "✂️ 2. กดตัดเงียบทิ้ง"</strong> ทางซ้ายเพื่อดูการทำงานบน Timeline
+                </div>
+                <span id="useCrossfadeTag" style="font-size:11.5px;color:var(--muted);">ช่วงเงียบสีแดง = จุดที่จะถูกตัดออก</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 4: INSTALL & UPDATE (REAL PC + GITHUB LIGHT WALKTHROUGH) ==================== -->
+      <section class="slide" data-slide="3">
         <div class="slide-top" style="margin-bottom:10px;padding-bottom:8px;">
           <h1 class="slide-title">ติดตั้ง & อัปเดต แบบจับมือทำ (เหมือนหน้าคอมจริง)</h1>
           <div style="display:flex;gap:8px;align-items:center;">
@@ -1455,8 +1768,8 @@
         </div>
       </section>
 
-      <!-- ==================== SLIDE 4: 1-CLICK FEEDBACK & BUG REPORT ==================== -->
-      <section class="slide" data-slide="3">
+      <!-- ==================== SLIDE 5: 1-CLICK FEEDBACK & BUG REPORT ==================== -->
+      <section class="slide" data-slide="4">
         <div class="slide-top">
           <h1 class="slide-title">เก็บฟีดแบก & แจ้งบั๊ก 1-Click → GitHub Issues</h1>
           <span class="badge blue">Auto-Attach Version + Error Log</span>
@@ -1518,8 +1831,8 @@
         </div>
       </section>
 
-      <!-- ==================== SLIDE 5: LIMITATIONS & NEXT ROADMAP ==================== -->
-      <section class="slide" data-slide="4">
+      <!-- ==================== SLIDE 6: LIMITATIONS & NEXT ROADMAP ==================== -->
+      <section class="slide" data-slide="5">
         <div class="slide-top">
           <h1 class="slide-title">ข้อจำกัดที่รับทราบ & แผนต่อยอด</h1>
           <span class="badge amber">โปร่งใส • ใช้งานจริงได้วันนี้</span>
@@ -1610,9 +1923,10 @@
       <div class="nav-dots">
         <button class="nav-dot active" onclick="goSlide(0)">1. ภาพรวม</button>
         <button class="nav-dot" onclick="goSlide(1)">2. Live Demo</button>
-        <button class="nav-dot" onclick="goSlide(2)">3. ติดตั้ง & อัปเดต</button>
-        <button class="nav-dot" onclick="goSlide(3)">4. ฟีดแบก 1-Click</button>
-        <button class="nav-dot" onclick="goSlide(4)">5. ข้อจำกัด & แผนต่อยอด</button>
+        <button class="nav-dot" onclick="goSlide(2)">3. การใช้จริง</button>
+        <button class="nav-dot" onclick="goSlide(3)">4. ติดตั้ง & อัปเดต</button>
+        <button class="nav-dot" onclick="goSlide(4)">5. ฟีดแบก 1-Click</button>
+        <button class="nav-dot" onclick="goSlide(5)">6. ข้อจำกัด & Roadmap</button>
       </div>
 
       <div class="nav-controls">
@@ -1638,7 +1952,7 @@
       dots.forEach((d, i) => d.classList.toggle('active', i === idx));
       prevBtn.disabled = idx === 0;
       nextBtn.disabled = idx === slides.length - 1;
-      if (idx === 2) renderGuideState();
+      if (idx === 3) renderGuideState();
     }
 
     function stepSlide(delta) { goSlide(currentSlide + delta); }
@@ -2023,8 +2337,95 @@
     }
 
     window.addEventListener('resize', () => {
-      if (currentSlide === 2) renderGuideState();
+      if (currentSlide === 3) renderGuideState();
     });
+
+    // ================= SLIDE 3 (NEW): REAL USAGE TIMELINE DEMO =================
+    function buildWaveforms() {
+      document.querySelectorAll('[data-wf]').forEach((seg) => {
+        const isSilent = seg.dataset.wf === 'silent';
+        const count = isSilent ? 10 : 18;
+        let html = '';
+        for (let i = 0; i < count; i++) {
+          const h = isSilent ? 3 : Math.floor(10 + Math.abs(Math.sin(i * 1.45) * 26));
+          html += `<span class="wf-bar ${isSilent ? 'flat' : ''}" style="height:${h}px;"></span>`;
+        }
+        seg.innerHTML = html;
+      });
+    }
+    buildWaveforms();
+
+    let usageAutoTimer = null;
+
+    function runUsageCut() {
+      const pad = document.getElementById('usePadInput').value || '0.10';
+      const hasBackup = document.getElementById('useBackupChk').checked;
+      const cutBtn = document.getElementById('useCutBtn');
+      const undoBtn = document.getElementById('useUndoBtn');
+      const backupBadge = document.getElementById('useBackupBadge');
+      const durBadge = document.getElementById('useDurBadge');
+      const statusMsg = document.getElementById('useStatusMsg');
+      const crossTag = document.getElementById('useCrossfadeTag');
+      const ruler = document.getElementById('useRuler');
+
+      cutBtn.classList.remove('hotspot');
+      if (hasBackup) {
+        backupBadge.className = 'badge green';
+        backupBadge.textContent = '🛡️ 99_Backup: สำรอง Seq01_BeforeCut แล้ว';
+      }
+
+      document.querySelectorAll('#useLaneV1 .v-silent, #useLaneA1 .a-silent').forEach((el) => {
+        el.classList.add('cut-away');
+      });
+
+      durBadge.className = 'badge green';
+      durBadge.textContent = '⏱️ 00:58 (สั้นลง 42 วิ • 0 Token)';
+      ruler.innerHTML = '<span>00:00</span><span>00:15</span><span>00:30</span><span>00:45</span><span>00:58</span>';
+      statusMsg.innerHTML = `✅ <strong>ตัดช่วงเงียบออกเรียบร้อย!</strong> (เว้นหายใจ ${pad} วิ + Crossfade กันเสียงแป๊ะ) — ลองกด <strong>↩️ ย้อนกลับก่อนตัด</strong>`;
+      crossTag.innerHTML = '<span style="color:#3cc678;font-weight:700;">✨ ใส่ Audio Crossfade ทุกรอยต่อแล้ว</span>';
+
+      undoBtn.disabled = false;
+      undoBtn.style.opacity = '1';
+      undoBtn.style.cursor = 'pointer';
+      undoBtn.classList.add('hotspot');
+    }
+
+    function runUsageUndo() {
+      const cutBtn = document.getElementById('useCutBtn');
+      const undoBtn = document.getElementById('useUndoBtn');
+      const durBadge = document.getElementById('useDurBadge');
+      const statusMsg = document.getElementById('useStatusMsg');
+      const crossTag = document.getElementById('useCrossfadeTag');
+      const ruler = document.getElementById('useRuler');
+
+      document.querySelectorAll('#useLaneV1 .v-silent, #useLaneA1 .a-silent').forEach((el) => {
+        el.classList.remove('cut-away');
+      });
+
+      durBadge.className = 'badge blue';
+      durBadge.textContent = '⏱️ 01:40 (กู้คืนต้นฉบับ 100%)';
+      ruler.innerHTML = '<span>00:00</span><span>00:25</span><span>00:50</span><span>01:15</span><span>01:40</span>';
+      statusMsg.innerHTML = '↩️ <strong>ย้อนกลับก่อนตัดสำเร็จใน 1 คลิก!</strong> (ดึงจาก Bin <code>99_Backup</code> ไม่ต้องกด Ctrl+Z เป็นร้อยรอบ)';
+      crossTag.textContent = 'ช่วงเงียบสีแดงกลับมาครบเหมือนก่อนตัด 100%';
+
+      undoBtn.classList.remove('hotspot');
+      undoBtn.disabled = true;
+      undoBtn.style.opacity = '0.45';
+      undoBtn.style.cursor = 'not-allowed';
+      cutBtn.classList.add('hotspot');
+    }
+
+    function playUsageAuto() {
+      if (usageAutoTimer) clearTimeout(usageAutoTimer);
+      runUsageUndo();
+      document.getElementById('useStatusMsg').innerHTML = '⚙️ <strong>ขั้น 1:</strong> ตั้งค่าเว้นหายใจ 0.10 วิ + เปิด Auto-Backup → กำลังตัดเงียบ...';
+      usageAutoTimer = setTimeout(() => {
+        runUsageCut();
+        usageAutoTimer = setTimeout(() => {
+          runUsageUndo();
+        }, 2600);
+      }, 1200);
+    }
 
     // ================= SLIDE 4: FEEDBACK SIMULATOR =================
     function triggerIssue(kind) {
