@@ -1,9 +1,10 @@
-# Antigravity Agent Chat — Premiere Pro Panel (`v2.0.0`)
+# Antigravity Agent Chat — Premiere Pro Panel (`v2.0.2`)
 
 ปลั๊กอินตัดต่ออัตโนมัติ (**0 Token • Local GPU**) + ผู้ช่วย **Antigravity AI Agent** แบบฝังเป็น Panel ข้างใน **Adobe Premiere Pro (2025 / 2026 / 2027)** ใช้ได้ทั้ง **โหมดฟรี (100% Local Toolkit)** และ **โหมด Pro (AI Agent Chat เชื่อม 453 MCP Tools)** ในปลั๊กอินตัวเดียว
 
-## ฟีเจอร์หลัก (`v2.0.0`)
-- **🧰 Toolkit-First UI โฉมใหม่:** หน้าหลักเป็นการ์ดเครื่องมือ 2 คอลัมน์กดง่าย + ปุ่มสลับโหมด `💬 แชท AI` (Auto-Detect ฟรี/Pro อัตโนมัติ)
+## ฟีเจอร์หลัก (`v2.0.2`)
+- **🧰 Toolkit-First UI โฉมใหม่:** หน้าหลักเป็นการ์ดเครื่องมือ 2 คอลัมน์กดง่าย + แถบผลลัพธ์ย่อ/ปิดได้ + ปุ่มสลับโหมด `💬 แชท AI` (Auto-Detect ฟรี/Pro อัตโนมัติ)
+- **🎚️ คุมเสียง (Audio Peak Ceiling • 0 Token):** ตั้งเพดาน dB เองได้ (เช่น `-3`, `-6`, `-9`, `-12 dB`) ลดเฉพาะคลิปที่เกินเพดานอัตโนมัติ กดซ้ำไม่ลดเบิ้ล
 - **🚀 Auto-Rough Cut (1-Click Pipeline • 0 Token):** ติ๊กเลือกรันต่อเนื่อง `ตัดเสียงแทรก (Silero VAD)` → `ตัดเอ่อ/อ่า (คำติดปาก)` → `คลีนเสียง (DeNoise)` → `ใส่ Crossfade รอยต่อ` → `ทำซับ SRT`
 - **🛡️ Auto-Backup & ย้อนกลับก่อนตัด 1-Click:** โคลนสำรอง Sequence เก็บไว้ใน Bin `99_Backup` อัตโนมัติก่อนตัดทุกครั้ง พร้อมปุ่ม `↩️ ย้อนกลับก่อนตัด`
 - **🎞️ แบ่งพาร์ท / แบ่งตอน (Auto Split Parts):** แบ่งตามนาที/จำนวนตอน (ลงรอยต่อคลิปหรือช่วงเงียบอัตโนมัติ) หรือจับจุดเปลี่ยนหัวข้อจาก `.srt` → ปัก Marker สี + สร้าง Subsequence เข้า Bin `06_Parts`
@@ -16,12 +17,18 @@
 - `cep-panel/` — ไฟล์ CEP Extension (`CSXS/manifest.xml`, `index.html`, `style.css`, `app.js`, `host/index.jsx`)
 - `server/bridge.js` — Local Node.js Bridge Server (`http://127.0.0.1:47821`)
 - `server/local_media.py` — เครื่องมือ 0-Token บนเครื่อง (FFmpeg, Silero VAD, Beat Detect, Faster-Whisper GPU)
+- `install.bat` — **ดับเบิลคลิกติดตั้งครบชุดใน 1 คลิก** สำหรับเครื่องใหม่ (ลง Node.js, FFmpeg, Python, Whisper/VAD, `premiere-pro-mcp` + `MCPBridgeCEP`, เปิด CEP Debug Mode, Deploy Panel และสร้าง Shortcut)
 - `update.bat` — **ดับเบิลคลิกอัปเดตล่าสุดใน 1 คลิก** (ใช้ได้ทั้งสายฟรีและสายโปร)
 - `start-bridge.bat` — เปิด Bridge Server
 - `deploy-panel.bat` — Deploy `cep-panel/` ไปยังโฟลเดอร์ CEP ของ Premiere Pro
 - `ROADMAP.md` — ประวัติเวอร์ชัน & แผนพัฒนา
 
-## วิธีใช้งาน
+## วิธีติดตั้งสำหรับเครื่องใหม่ (1-Click Auto Installer)
+1. ดาวน์โหลดโปรเจกต์จาก GitHub (กดปุ่มสีเขียว **`Code → Download ZIP`** แล้วแตกไฟล์ หรือ `git clone`)
+2. ดับเบิลคลิกไฟล์ **`install.bat`** ครั้งเดียว — ระบบจะติดตั้งทุกอย่างให้อัตโนมัติ (Node.js, FFmpeg, Python + Whisper/VAD, `premiere-pro-mcp` + `MCPBridgeCEP`, เปิด CEP Debug Mode, Deploy Panel และเปิด Bridge Server)
+3. **เปิด Adobe Premiere Pro** → เมนู **`Window > Extensions > Antigravity Agent Chat`** (ถ้าเปิด Premiere ค้างอยู่ให้ปิด-เปิดใหม่ 1 ครั้ง)
+
+## วิธีใช้งานครั้งถัดไป
 1. **ดับเบิลคลิก `start-bridge.bat`** (หรือ Shortcut `Antigravity Premiere Chat` บน Desktop) เปิดค้างไว้ตอนใช้งาน
 2. **เปิด Adobe Premiere Pro** → ไปที่เมนู **`Window > Extensions > Antigravity Agent Chat`**
 3. กดใช้งานการ์ดเครื่องมือ 0-Token หรือพิมพ์คำสั่งด่วนได้เลย
