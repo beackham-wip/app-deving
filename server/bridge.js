@@ -7,6 +7,47 @@ const PORT = Number(process.env.PORT || 47821);
 const HOST = "127.0.0.1";
 const PANEL_DIR = path.resolve(__dirname, "..", "cep-panel");
 const LOCAL_MEDIA_PY = path.resolve(__dirname, "local_media.py");
+const DATA_DIR = path.resolve(__dirname, "..", "data");
+const PRESETS_FILE = path.join(DATA_DIR, "presets.json");
+const GLOSSARY_FILE = path.join(DATA_DIR, "glossary.json");
+
+function loadGlossaryStore() {
+  try {
+    if (fs.existsSync(GLOSSARY_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(GLOSSARY_FILE, "utf8"));
+      if (parsed && Array.isArray(parsed.rules)) {
+        return { rules: parsed.rules };
+      }
+    }
+  } catch (_) {}
+  return { rules: [] };
+}
+
+function saveGlossaryStore(store) {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  fs.writeFileSync(GLOSSARY_FILE, JSON.stringify(store, null, 2), "utf8");
+}
+
+function loadPresetsStore() {
+  try {
+    if (fs.existsSync(PRESETS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(PRESETS_FILE, "utf8"));
+      if (parsed && Array.isArray(parsed.presets)) {
+        return { activePresetId: parsed.activePresetId || null, presets: parsed.presets };
+      }
+    }
+  } catch (_) {}
+  return { activePresetId: null, presets: [] };
+}
+
+function savePresetsStore(store) {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  fs.writeFileSync(PRESETS_FILE, JSON.stringify(store, null, 2), "utf8");
+}
 
 function findAgyBinary() {
   if (process.env.AGY_BIN && fs.existsSync(process.env.AGY_BIN)) {
@@ -248,11 +289,69 @@ function readBody(req) {
   });
 }
 
+let currentLocalProgress = {
+  running: false,
+  action: "",
+  percent: null,
+  stage: "",
+  startedAt: 0,
+};
+
 function runLocalMedia(args) {
   return new Promise((resolve) => {
-    execFile("python", [LOCAL_MEDIA_PY, ...args], { maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err && !stdout) {
-        resolve({ ok: false, error: (stderr || err.message || "Python error").trim() });
+    currentLocalProgress = {
+      running: true,
+      action: String(args[0] || ""),
+      percent: 0,
+      stage: "กำลังเริ่มประมวลผล...",
+      startedAt: Date.now(),
+    };
+
+    const proc = spawn("python", ["-u", LOCAL_MEDIA_PY, ...args], {
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    let stdout = "";
+    let stderr = "";
+    let stderrBuf = "";
+
+    proc.stdout.setEncoding("utf8");
+    proc.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+
+    proc.stderr.setEncoding("utf8");
+    proc.stderr.on("data", (chunk) => {
+      stderr += chunk;
+      stderrBuf += chunk;
+      const lines = stderrBuf.split(/\r?\n/);
+      stderrBuf = lines.pop() || "";
+      for (const line of lines) {
+        if (line.startsWith("@@PROGRESS@@")) {
+          try {
+            const p = JSON.parse(line.slice("@@PROGRESS@@".length));
+            currentLocalProgress.percent = p.percent;
+            if (p.stage) currentLocalProgress.stage = p.stage;
+          } catch (_) {}
+        }
+      }
+    });
+
+    proc.on("error", (err) => {
+      currentLocalProgress.running = false;
+      resolve({ ok: false, error: err.message || "Python spawn error" });
+    });
+
+    proc.on("close", (code) => {
+      currentLocalProgress.running = false;
+      if (code !== 0 && !stdout.trim()) {
+        const cleanErr = stderr
+          .split(/\r?\n/)
+          .filter((l) => !l.startsWith("@@PROGRESS@@"))
+          .join("\n")
+          .trim();
+        resolve({ ok: false, error: cleanErr || `Python exited with code ${code}` });
         return;
       }
       try {
@@ -326,13 +425,238 @@ const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
 
   if (req.method === "GET" && urlPath === "/health") {
+    const agyBin = findAgyBinary();
+    const hasAgyBinary = Boolean(agyBin && agyBin !== "agy" && fs.existsSync(agyBin));
     sendJson(res, 200, {
       ok: true,
       ready: acp.ready,
+      hasAgyBinary,
+      agyAvailable: Boolean(acp.ready || hasAgyBinary),
       mode: "acp-persistent",
       sessionId: acp.sessionId,
-      agyBin: findAgyBinary(),
+      agyBin,
     });
+    return;
+  }
+
+  if (req.method === "GET" && urlPath === "/glossary") {
+    const store = loadGlossaryStore();
+    sendJson(res, 200, { ok: true, rules: store.rules });
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/glossary/save") {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const rawRules = Array.isArray(body.rules) ? body.rules : [];
+      const rules = rawRules
+        .map((r) => ({
+          wrong: String(r.wrong || "").trim(),
+          right: String(r.right || "").trim(),
+        }))
+        .filter((r) => r.wrong && r.right && r.wrong !== r.right);
+      saveGlossaryStore({ rules });
+      sendJson(res, 200, { ok: true, count: rules.length, rules });
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/local/save_srt") {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const content = String(body.content || "");
+      if (!content.trim()) {
+        sendJson(res, 400, { ok: false, error: "เนื้อหา .srt ว่างเปล่า" });
+        return;
+      }
+      const sourcePath = String(body.sourcePath || "").trim();
+      const baseName = String(body.filename || "subtitles.srt").replace(/[\\/:*?"<>|]/g, "_");
+      let outPath = "";
+      if (sourcePath && fs.existsSync(path.dirname(sourcePath))) {
+        const parsed = path.parse(sourcePath);
+        const cleanStem = parsed.name.replace(/_fixed$/i, "");
+        outPath = path.join(parsed.dir, `${cleanStem}_fixed.srt`);
+      } else {
+        const fixedDir = path.join(DATA_DIR, "fixed_subtitles");
+        if (!fs.existsSync(fixedDir)) fs.mkdirSync(fixedDir, { recursive: true });
+        const cleanStem = path.parse(baseName).name.replace(/_fixed$/i, "");
+        outPath = path.join(fixedDir, `${cleanStem}_fixed.srt`);
+      }
+      fs.writeFileSync(outPath, content, "utf8");
+      sendJson(res, 200, { ok: true, srtPath: outPath, filename: path.basename(outPath) });
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "GET" && urlPath === "/presets") {
+    const store = loadPresetsStore();
+    sendJson(res, 200, { ok: true, activePresetId: store.activePresetId, presets: store.presets });
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/presets/save") {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const name = String(body.name || "").trim();
+      if (!name) {
+        sendJson(res, 400, { ok: false, error: "กรุณาระบุชื่อ Preset" });
+        return;
+      }
+      const store = loadPresetsStore();
+      const id = String(body.id || "").trim() || `preset_${Date.now()}`;
+      const preset = {
+        id,
+        name,
+        width: Number(body.width || 0),
+        height: Number(body.height || 0),
+        bins: Array.isArray(body.bins) ? body.bins.map((b) => String(b).trim()).filter(Boolean) : [],
+        assetPaths: Array.isArray(body.assetPaths) ? body.assetPaths.map((p) => String(p).trim()).filter(Boolean) : [],
+        splitMode: body.splitMode || "minutes",
+        splitValue: Number(body.splitValue || 15),
+        pipelineOpts: body.pipelineOpts && typeof body.pipelineOpts === "object" ? body.pipelineOpts : null,
+        styleNotes: String(body.styleNotes || "").trim(),
+        glossaryText: String(body.glossaryText || "").trim(),
+        updatedAt: new Date().toISOString(),
+      };
+      const idx = store.presets.findIndex((p) => p.id === id || p.name.toLowerCase() === name.toLowerCase());
+      if (idx >= 0) {
+        preset.id = store.presets[idx].id;
+        store.presets[idx] = preset;
+      } else {
+        store.presets.push(preset);
+      }
+      if (body.setActive) {
+        store.activePresetId = preset.id;
+      }
+      savePresetsStore(store);
+      sendJson(res, 200, { ok: true, preset, activePresetId: store.activePresetId, presets: store.presets });
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/presets/delete") {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const id = String(body.id || "").trim();
+      const store = loadPresetsStore();
+      store.presets = store.presets.filter((p) => p.id !== id);
+      if (store.activePresetId === id) store.activePresetId = null;
+      savePresetsStore(store);
+      sendJson(res, 200, { ok: true, activePresetId: store.activePresetId, presets: store.presets });
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/presets/active") {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const store = loadPresetsStore();
+      const id = body.id ? String(body.id) : null;
+      store.activePresetId = id && store.presets.some((p) => p.id === id) ? id : null;
+      savePresetsStore(store);
+      sendJson(res, 200, { ok: true, activePresetId: store.activePresetId });
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "GET" && urlPath === "/local/progress") {
+    const elapsedSec = currentLocalProgress.startedAt
+      ? Math.round(((Date.now() - currentLocalProgress.startedAt) / 1000) * 10) / 10
+      : 0;
+    sendJson(res, 200, {
+      ok: true,
+      running: currentLocalProgress.running,
+      action: currentLocalProgress.action,
+      percent: currentLocalProgress.percent,
+      stage: currentLocalProgress.stage,
+      elapsedSec,
+    });
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/local/find_sibling_srt") {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const mp = String(body.mediaPath || "").trim();
+      if (!mp) {
+        sendJson(res, 200, { ok: false });
+        return;
+      }
+      const p = path.parse(mp);
+      const candidates = [
+        path.join(p.dir, `${p.name}_fixed.srt`),
+        path.join(p.dir, `${p.name}.srt`),
+        path.join(p.dir, `${p.name}_auto.srt`),
+      ];
+      for (const c of candidates) {
+        if (fs.existsSync(c)) {
+          const text = fs.readFileSync(c, "utf8");
+          sendJson(res, 200, { ok: true, srtPath: c, filename: path.basename(c), text });
+          return;
+        }
+      }
+      sendJson(res, 200, { ok: false });
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/local/read_text") {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const p = String(body.filePath || "");
+      if (!p || !/\.(srt|vtt|txt)$/i.test(p) || !fs.existsSync(p)) {
+        sendJson(res, 404, { ok: false, error: "ไม่พบไฟล์ซับ (.srt/.vtt/.txt)" });
+        return;
+      }
+      const text = fs.readFileSync(p, "utf8");
+      sendJson(res, 200, { ok: true, filename: path.basename(p), text });
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/local/beats") {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const result = await runLocalMedia([
+        "beats",
+        String(body.mediaPath || ""),
+        String(body.sensitivity ?? "1.35"),
+        String(body.minGapSec ?? "0.28"),
+      ]);
+      sendJson(res, 200, result);
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/local/split_plan") {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const result = await runLocalMedia([
+        "split_plan",
+        String(body.mediaPath || ""),
+        String(body.mode || "minutes"),
+        String(body.value ?? "15"),
+      ]);
+      sendJson(res, 200, result);
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    }
     return;
   }
 
@@ -392,6 +716,7 @@ const server = http.createServer(async (req, res) => {
         String(body.mediaPath || ""),
         String(body.language || "th"),
         String(body.modelSize || "large-v3-turbo"),
+        String(body.fillerWords || ""),
       ]);
       sendJson(res, 200, result);
     } catch (e) {
@@ -474,6 +799,19 @@ const server = http.createServer(async (req, res) => {
         `[Premiere Context: project="${c.projectName || ""}", sequence="${c.activeSequence || "none"}", playhead=${c.playheadSeconds ?? "?"}s, V-tracks=${c.videoTracks ?? "?"} (${c.videoClips ?? "?"} clips), A-tracks=${c.audioTracks ?? "?"} (${c.audioClips ?? "?"} clips), selected=[${sel}]]`
       );
     }
+    // Inject compact Reference Memory from active Project Preset (if any)
+    try {
+      const store = loadPresetsStore();
+      const activeP = store.activePresetId
+        ? store.presets.find((p) => p.id === store.activePresetId)
+        : null;
+      if (activeP && (activeP.styleNotes || activeP.glossaryText)) {
+        const refBits = [`[Project Reference Preset "${activeP.name}"`];
+        if (activeP.styleNotes) refBits.push(`style/history="${activeP.styleNotes.slice(0, 450)}"`);
+        if (activeP.glossaryText) refBits.push(`glossary="${activeP.glossaryText.slice(0, 250)}"`);
+        parts.push(refBits.join(" | ") + "]");
+      }
+    } catch (_) {}
     parts.push(userMsg);
     const prompt = parts.join("\n");
 

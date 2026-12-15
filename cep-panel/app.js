@@ -6,6 +6,13 @@
   const speedModeSelect = document.getElementById("speedMode");
   const oneShotToggle = document.getElementById("oneShotToggle");
   const contextToggle = document.getElementById("contextToggle");
+  const oneShotToggleCheck = document.getElementById("oneShotToggleCheck");
+  const contextToggleCheck = document.getElementById("contextToggleCheck");
+  const toolbarDock = document.getElementById("toolbarDock");
+  const toolbarFoldBtn = document.getElementById("toolbarFoldBtn");
+  const viewModeBtn = document.getElementById("viewModeBtn");
+  const viewModeLabel = document.getElementById("viewModeLabel");
+  const heroPipelineBtn = document.getElementById("heroPipelineBtn");
   const settingsToggle = document.getElementById("settingsToggle");
   const settingsDrawer = document.getElementById("settingsDrawer");
   const engineSelect = document.getElementById("engineSelect");
@@ -31,6 +38,216 @@
   const pipeDenoise = document.getElementById("pipeDenoise");
   const pipeCrossfade = document.getElementById("pipeCrossfade");
   const pipeSrt = document.getElementById("pipeSrt");
+  const splitDrawer = document.getElementById("splitDrawer");
+  const splitToggleBtn = document.getElementById("splitToggleBtn");
+  const splitCloseBtn = document.getElementById("splitCloseBtn");
+  const runSplitPlanBtn = document.getElementById("runSplitPlanBtn");
+  const splitNumericRow = document.getElementById("splitNumericRow");
+  const splitSrtRow = document.getElementById("splitSrtRow");
+  const splitValueInput = document.getElementById("splitValueInput");
+  const splitUnitLabel = document.getElementById("splitUnitLabel");
+  const splitSrtFile = document.getElementById("splitSrtFile");
+  const splitAddMarkers = document.getElementById("splitAddMarkers");
+  const splitCreateSubs = document.getElementById("splitCreateSubs");
+  const activePresetBadge = document.getElementById("activePresetBadge");
+  const presetDrawer = document.getElementById("presetDrawer");
+  const presetToggleBtn = document.getElementById("presetToggleBtn");
+  const presetCloseBtn = document.getElementById("presetCloseBtn");
+  const presetSelect = document.getElementById("presetSelect");
+  const presetCaptureBtn = document.getElementById("presetCaptureBtn");
+  const presetDeleteBtn = document.getElementById("presetDeleteBtn");
+  const presetNameInput = document.getElementById("presetNameInput");
+  const presetWidthInput = document.getElementById("presetWidthInput");
+  const presetHeightInput = document.getElementById("presetHeightInput");
+  const presetBinsInput = document.getElementById("presetBinsInput");
+  const presetAssetsInput = document.getElementById("presetAssetsInput");
+  const presetStyleInput = document.getElementById("presetStyleInput");
+  const presetGlossaryInput = document.getElementById("presetGlossaryInput");
+  const presetStatusNote = document.getElementById("presetStatusNote");
+  const presetSaveBtn = document.getElementById("presetSaveBtn");
+  const presetApplyBtn = document.getElementById("presetApplyBtn");
+  const proofDrawer = document.getElementById("proofDrawer");
+  const proofToggleBtn = document.getElementById("proofToggleBtn");
+  const proofCloseBtn = document.getElementById("proofCloseBtn");
+  const proofSrtFile = document.getElementById("proofSrtFile");
+  const proofGlossaryInput = document.getElementById("proofGlossaryInput");
+  const proofStatusNote = document.getElementById("proofStatusNote");
+  const proofSaveGlossaryBtn = document.getElementById("proofSaveGlossaryBtn");
+  const proofRunZeroBtn = document.getElementById("proofRunZeroBtn");
+  const proofRunAiBtn = document.getElementById("proofRunAiBtn");
+  const editSettingsBtn = document.getElementById("editSettingsBtn");
+  const editSettingsDrawer = document.getElementById("editSettingsDrawer");
+  const editSettingsCloseBtn = document.getElementById("editSettingsCloseBtn");
+  const editSettingsSaveBtn = document.getElementById("editSettingsSaveBtn");
+  const editSettingsResetBtn = document.getElementById("editSettingsResetBtn");
+  const editSettingsNote = document.getElementById("editSettingsNote");
+  const setPadSec = document.getElementById("setPadSec");
+  const setZoomScale = document.getElementById("setZoomScale");
+  const setVadThresh = document.getElementById("setVadThresh");
+  const setVadMinMs = document.getElementById("setVadMinMs");
+  const setBeatSens = document.getElementById("setBeatSens");
+  const setAutoBackup = document.getElementById("setAutoBackup");
+  const setFillerWords = document.getElementById("setFillerWords");
+  const searchToggleBtn = document.getElementById("searchToggleBtn");
+  const searchDrawer = document.getElementById("searchDrawer");
+  const searchCloseBtn = document.getElementById("searchCloseBtn");
+  const searchQueryInput = document.getElementById("searchQueryInput");
+  const searchReloadBtn = document.getElementById("searchReloadBtn");
+  const searchSrtFile = document.getElementById("searchSrtFile");
+  const searchSourceNote = document.getElementById("searchSourceNote");
+  const searchResultsList = document.getElementById("searchResultsList");
+  const takesToggleBtn = document.getElementById("takesToggleBtn");
+  const takesDrawer = document.getElementById("takesDrawer");
+  const takesCloseBtn = document.getElementById("takesCloseBtn");
+  const takesSrtFile = document.getElementById("takesSrtFile");
+  const takesSimInput = document.getElementById("takesSimInput");
+  const takesGapInput = document.getElementById("takesGapInput");
+  const runTakesBtn = document.getElementById("runTakesBtn");
+  const feedbackToggleBtn = document.getElementById("feedbackToggleBtn");
+  const feedbackDrawer = document.getElementById("feedbackDrawer");
+  const feedbackCloseBtn = document.getElementById("feedbackCloseBtn");
+  const fbTitleInput = document.getElementById("fbTitleInput");
+  const fbBodyInput = document.getElementById("fbBodyInput");
+  const fbSendBtn = document.getElementById("fbSendBtn");
+
+  const GITHUB_ISSUES_URL = "https://github.com/beackham-wip/premiere-pro-agent-chat/issues/new";
+
+  function openExternalUrl(url) {
+    try {
+      if (window.cep && window.cep.util && typeof window.cep.util.openURLInDefaultBrowser === "function") {
+        window.cep.util.openURLInDefaultBrowser(url);
+        return;
+      }
+      if (window.__adobe_cep__ && typeof window.__adobe_cep__.openURLInDefaultBrowser === "function") {
+        window.__adobe_cep__.openURLInDefaultBrowser(url);
+        return;
+      }
+    } catch (_) {}
+    window.open(url, "_blank");
+  }
+
+  function openGitHubIssue({ type = "bug", title = "", details = "", errorText = "" }) {
+    const prefixMap = { bug: "[Bug]", enhancement: "[Feature]", feedback: "[Feedback]" };
+    const prefix = prefixMap[type] || "[Feedback]";
+    const finalTitle = `${prefix} ${title || (errorText ? errorText.slice(0, 60) : "ฟีดแบกจากผู้ใช้งาน")}`.trim();
+
+    const envLines = [
+      `- **App:** Antigravity Agent Chat (Premiere Pro CEP)`,
+      `- **Premiere Context:** ${premiereContextText ? premiereContextText.textContent : "unknown"}`,
+      `- **Platform:** ${navigator.platform || "Windows"}`,
+    ];
+    const sections = [];
+    if (details) sections.push(`### รายละเอียด\n${details}`);
+    if (errorText) sections.push(`### ข้อความ Error\n\`\`\`\n${errorText}\n\`\`\``);
+    sections.push(`### ข้อมูลระบบ (แนบอัตโนมัติ)\n${envLines.join("\n")}`);
+
+    const params = new URLSearchParams();
+    params.set("title", finalTitle);
+    params.set("body", sections.join("\n\n"));
+    if (type === "bug" || type === "enhancement") {
+      params.set("labels", type);
+    }
+    openExternalUrl(`${GITHUB_ISSUES_URL}?${params.toString()}`);
+  }
+
+  let savedPresets = [];
+  let activePresetId = null;
+  let savedGlossaryRules = [];
+  let searchCuesCache = [];
+  let lastBackupInfo = null;
+
+  const DEFAULT_EDIT_SETTINGS = {
+    padSec: 0.10,
+    zoomScale: 112,
+    vadThreshold: 0.50,
+    vadMinSilenceMs: 500,
+    beatSensitivity: 1.35,
+    autoBackup: true,
+    fillerWords: "เอ่อ, อ่า, อ้า, อืม, อือ, เออ, เอ๊ะ, แบบว่า, ก็คือ, คือแบบ, คือว่า, อย่างเงี้ย, อย่างงี้, อะไรอย่างเงี้ย, ประมาณว่า, um, uh, erm, hmm",
+  };
+
+  function getEditSettings() {
+    try {
+      const raw = JSON.parse(localStorage.getItem("agy_edit_settings") || "null");
+      if (raw && typeof raw === "object") {
+        return {
+          padSec: Number(raw.padSec) || DEFAULT_EDIT_SETTINGS.padSec,
+          zoomScale: Number(raw.zoomScale) || DEFAULT_EDIT_SETTINGS.zoomScale,
+          vadThreshold: Number(raw.vadThreshold) || DEFAULT_EDIT_SETTINGS.vadThreshold,
+          vadMinSilenceMs: Number(raw.vadMinSilenceMs) || DEFAULT_EDIT_SETTINGS.vadMinSilenceMs,
+          beatSensitivity: Number(raw.beatSensitivity) || DEFAULT_EDIT_SETTINGS.beatSensitivity,
+          autoBackup: typeof raw.autoBackup === "boolean" ? raw.autoBackup : true,
+          fillerWords: typeof raw.fillerWords === "string" && raw.fillerWords.trim()
+            ? raw.fillerWords.trim()
+            : DEFAULT_EDIT_SETTINGS.fillerWords,
+        };
+      }
+    } catch (_) {}
+    return { ...DEFAULT_EDIT_SETTINGS };
+  }
+
+  function populateEditSettingsUI() {
+    const s = getEditSettings();
+    if (setPadSec) setPadSec.value = String(s.padSec);
+    if (setZoomScale) setZoomScale.value = String(s.zoomScale);
+    if (setVadThresh) setVadThresh.value = String(s.vadThreshold);
+    if (setVadMinMs) setVadMinMs.value = String(s.vadMinSilenceMs);
+    if (setBeatSens) setBeatSens.value = String(s.beatSensitivity);
+    if (setAutoBackup) setAutoBackup.checked = s.autoBackup !== false;
+    if (setFillerWords) setFillerWords.value = s.fillerWords;
+  }
+
+  function saveEditSettingsFromUI() {
+    const next = {
+      padSec: Math.max(0.02, Math.min(0.40, Number(setPadSec && setPadSec.value) || 0.10)),
+      zoomScale: Math.max(104, Math.min(135, Math.round(Number(setZoomScale && setZoomScale.value) || 112))),
+      vadThreshold: Math.max(0.25, Math.min(0.85, Number(setVadThresh && setVadThresh.value) || 0.50)),
+      vadMinSilenceMs: Math.max(250, Math.min(1500, Math.round(Number(setVadMinMs && setVadMinMs.value) || 500))),
+      beatSensitivity: Math.max(1.10, Math.min(2.00, Number(setBeatSens && setBeatSens.value) || 1.35)),
+      autoBackup: setAutoBackup ? Boolean(setAutoBackup.checked) : true,
+      fillerWords: (setFillerWords && setFillerWords.value.trim()) || DEFAULT_EDIT_SETTINGS.fillerWords,
+    };
+    try { localStorage.setItem("agy_edit_settings", JSON.stringify(next)); } catch (_) {}
+    populateEditSettingsUI();
+    if (editSettingsNote) editSettingsNote.textContent = "บันทึกค่าเรียบร้อยแล้ว!";
+    return next;
+  }
+
+  async function createAutoBackupIfEnabled(msgUI, tagLabel) {
+    if (!window.__adobe_cep__) return null;
+    if (!getEditSettings().autoBackup) return null;
+    const bRes = await evalExtendScriptJson(`quickCreateSequenceBackup(${JSON.stringify(tagLabel || "")})`);
+    if (bRes && bRes.ok) {
+      lastBackupInfo = bRes;
+      if (msgUI) msgUI.addTool(`🛡️ สำรอง Sequence ไว้ใน 99_Backup: ${bRes.backupName}`);
+      return bRes;
+    }
+    return null;
+  }
+
+  function attachRestoreBackupButton(msgUI, backupInfo) {
+    if (!msgUI || !backupInfo || !backupInfo.backupSequenceId) return;
+    msgUI.addActionButton("↩️ ย้อนกลับก่อนตัด (Restore 1-Click)", async (btn) => {
+      btn.disabled = true;
+      btn.textContent = "⏳ กำลังเปิด Sequence ก่อนตัด...";
+      const resUI = createAssistantMessage();
+      const payload = JSON.stringify({
+        backupSequenceId: backupInfo.backupSequenceId,
+        backupName: backupInfo.backupName,
+      });
+      const r = await evalExtendScriptJson(`quickRestoreSequenceBackup(${JSON.stringify(payload)})`);
+      if (r && r.ok) {
+        resUI.appendToken(r.message);
+        resUI.setMeta("⚡ 0 Token • ย้อนกลับก่อนตัดสำเร็จ", true);
+        btn.textContent = "✅ เปิด Sequence สำรองแล้ว";
+        refreshPremiereContext();
+      } else {
+        resUI.setError((r && r.message) || "กู้คืน Sequence สำรองไม่สำเร็จ");
+        btn.disabled = false;
+        btn.textContent = "↩️ ลองย้อนกลับอีกครั้ง";
+      }
+    });
+  }
 
   let isStreaming = false;
   let abortController = null;
@@ -40,11 +257,31 @@
   let latestPremiereCtx = null;
   let sessionTokens = 0;
   let sessionTurns = 0;
+  let isProAiAvailable = true;
+
+  function showFreeGimmickNotice() {
+    const msgUI = createAssistantMessage();
+    msgUI.appendToken(
+      `🔒 **คำสั่งนี้ต้องใช้ระบบ AI (โหมด Pro)**\n` +
+      `ตอนนี้คุณใช้งานอยู่ในโหมดฟรี รองรับเฉพาะคำสั่งด่วน 0 Token (เช่น \`9:16\`, \`ซูม 112%\`, \`เพิ่มเสียง +3dB\`, \`แบ่งตอนละ 15 นาที\`)\n\n` +
+      `**อยากได้ก็จ่ายตังสิ** 😏`
+    );
+    msgUI.setMeta("🔒 โหมดฟรี (0 Token)", false);
+  }
 
   function formatTokens(n) {
     if (!n || n <= 0) return "0 tok";
     if (n >= 1000) return `${(n / 1000).toFixed(1)}k tok`;
     return `${n} tok`;
+  }
+
+  function formatClock(totalSec) {
+    const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const rem = s % 60;
+    const pad = (n) => (n < 10 ? "0" + n : String(n));
+    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(rem)}` : `${pad(m)}:${pad(rem)}`;
   }
 
   function updateSessionTokenUI() {
@@ -72,6 +309,39 @@
     });
   }
 
+  let hostScriptLoadedOnce = false;
+  async function reloadHostExtendScript() {
+    if (!window.__adobe_cep__) return false;
+    try {
+      const extPath = window.__adobe_cep__.getSystemPath("extension");
+      if (!extPath) return false;
+      const jsxPath = String(extPath).replace(/\\/g, "/") + "/host/index.jsx";
+      const loader =
+        `(function(){ var f = new File(${JSON.stringify(jsxPath)}); f.encoding = "UTF-8"; if (!f.open("r")) return "ERR"; var c = f.read(); f.close(); $.global.eval(c); return "OK"; })()`;
+      const res = await evalExtendScript(loader);
+      hostScriptLoadedOnce = res === "OK";
+      return hostScriptLoadedOnce;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function evalExtendScriptJson(expr) {
+    let raw = await evalExtendScript(expr);
+    if (!raw || raw === "EvalScript error.") {
+      await reloadHostExtendScript();
+      raw = await evalExtendScript(expr);
+    }
+    if (!raw || raw === "EvalScript error.") {
+      return { ok: false, message: "Premiere Pro ไม่สามารถรันสคริปต์ได้ (ลองปิดแล้วเปิด Panel ใหม่ หรือเช็กว่าเปิดโปรเจกต์อยู่)" };
+    }
+    try {
+      return JSON.parse(raw);
+    } catch (e) {
+      return { ok: false, message: `อ่านผลลัพธ์จาก Premiere Pro ไม่สำเร็จ: ${String(raw).slice(0, 120)}` };
+    }
+  }
+
   async function refreshPremiereContext() {
     if (!window.__adobe_cep__) {
       premiereContextText.textContent = "Preview Mode (นอก Premiere Pro)";
@@ -79,21 +349,15 @@
       return null;
     }
     try {
-      const raw = await evalExtendScript("getQuickPremiereContext()");
-      if (!raw || raw === "EvalScript error.") {
-        premiereContextText.textContent = "Premiere Pro: ยังไม่พบโปรเจกต์";
-        latestPremiereCtx = null;
-        return null;
-      }
-      const data = JSON.parse(raw);
-      if (data.ok) {
+      const data = await evalExtendScriptJson("getQuickPremiereContext()");
+      if (data && data.ok) {
         latestPremiereCtx = data;
         const seqPart = data.activeSequence ? ` • Seq: ${data.activeSequence}` : " • ไม่มี Sequence ที่เปิด";
         const timePart = data.playheadSeconds !== null ? ` (${data.playheadSeconds}s)` : "";
         premiereContextText.textContent = `${data.projectName || "Untitled"}${seqPart}${timePart}`;
         return data;
       } else {
-        premiereContextText.textContent = `Premiere Pro: ${data.error || "ไม่มีโปรเจกต์"}`;
+        premiereContextText.textContent = `Premiere Pro: ${(data && (data.error || data.message)) || "ไม่มีโปรเจกต์"}`;
         latestPremiereCtx = null;
         return null;
       }
@@ -110,15 +374,20 @@
       const res = await fetch(`${BRIDGE_URL}/health`, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      isProAiAvailable = Boolean(data.agyAvailable ?? data.ready);
+      document.body.classList.toggle("mode-free", !isProAiAvailable);
+      if (!isProAiAvailable && !document.body.classList.contains("mode-toolkit")) {
+        setUiViewMode("toolkit");
+      }
       if (!isStreaming) {
-        statusDot.className = data.ready ? "status-dot ok" : "status-dot busy";
-        statusText.textContent = data.ready ? "พร้อมใช้งาน (เชื่อม 453 tools ค้างไว้)" : "กำลังเชื่อม Antigravity...";
+        statusDot.className = "status-dot ok";
+        statusText.textContent = isProAiAvailable ? "พร้อมใช้งาน" : "โหมดฟรี (0 Token)";
       }
       return true;
     } catch (e) {
       if (!isStreaming) {
         statusDot.className = "status-dot err";
-        statusText.textContent = "ยังไม่เปิด Bridge Server";
+        statusText.textContent = "ยังไม่เปิด Bridge";
       }
       return false;
     }
@@ -186,12 +455,139 @@
     messagesEl.appendChild(wrap);
     scrollToBottom();
 
+    let progressBox = null;
+    let progressTimerId = null;
+    let progressPollId = null;
+    let progressStartMs = 0;
+    let progressLabelText = "";
+    let progressPercent = null;
+    let progressDetailText = "";
+
+    function renderProgress() {
+      if (!progressBox) return;
+      const elapsedSec = (performance.now() - progressStartMs) / 1000;
+      const clockStr = formatClock(elapsedSec);
+      const lblEl = progressBox.querySelector(".progress-label");
+      const timEl = progressBox.querySelector(".progress-timer");
+      const fillEl = progressBox.querySelector(".progress-fill");
+      const leftEl = progressBox.querySelector(".progress-sub-left");
+      const rightEl = progressBox.querySelector(".progress-sub-right");
+
+      if (lblEl) lblEl.textContent = progressLabelText || "กำลังประมวลผล...";
+      if (timEl) timEl.textContent = `⏱ ${clockStr}`;
+
+      let pctStr = "";
+      let etaStr = "";
+      if (typeof progressPercent === "number" && progressPercent >= 0) {
+        const clamped = Math.max(0, Math.min(100, Math.round(progressPercent)));
+        if (fillEl) {
+          fillEl.classList.remove("indeterminate");
+          fillEl.style.width = `${clamped}%`;
+        }
+        pctStr = `${clamped}%`;
+        if (clamped >= 4 && clamped < 100 && elapsedSec >= 2) {
+          const etaSec = (elapsedSec * (100 - clamped)) / clamped;
+          etaStr = `เหลือ ~${formatClock(etaSec)}`;
+        }
+      } else {
+        if (fillEl) {
+          fillEl.classList.add("indeterminate");
+          fillEl.style.width = "";
+        }
+        pctStr = "กำลังทำงาน...";
+      }
+
+      if (leftEl) leftEl.textContent = progressDetailText || pctStr;
+      if (rightEl) rightEl.textContent = etaStr || (progressDetailText ? pctStr : "");
+      if (isStreaming && statusText) {
+        const pctTag = typeof progressPercent === "number" ? `${Math.round(progressPercent)}% • ` : "";
+        statusText.textContent = `กำลังทำงาน... ${pctTag}${clockStr}`;
+      }
+    }
+
+    function stopProgressInternal() {
+      if (progressTimerId) {
+        clearInterval(progressTimerId);
+        progressTimerId = null;
+      }
+      if (progressPollId) {
+        clearInterval(progressPollId);
+        progressPollId = null;
+      }
+      if (progressBox) {
+        progressBox.remove();
+        progressBox = null;
+      }
+    }
+
     return {
       wrap,
       activityList,
       bubble,
       meta,
       rawText: "",
+      startProgress(label, opts = {}) {
+        stopProgressInternal();
+        progressStartMs = performance.now();
+        progressLabelText = label || "กำลังประมวลผล...";
+        progressPercent = typeof opts.percent === "number" ? opts.percent : null;
+        progressDetailText = opts.detail || "";
+
+        progressBox = document.createElement("div");
+        progressBox.className = "progress-box";
+        progressBox.innerHTML =
+          `<div class="progress-top"><span class="progress-label"></span><span class="progress-timer">⏱ 00:00</span></div>` +
+          `<div class="progress-track"><div class="progress-fill indeterminate"></div></div>` +
+          `<div class="progress-sub"><span class="progress-sub-left"></span><span class="progress-sub-right"></span></div>`;
+        wrap.insertBefore(progressBox, bubble);
+        renderProgress();
+        scrollToBottom();
+
+        progressTimerId = setInterval(renderProgress, 250);
+
+        if (opts.pollLocal) {
+          const baseOffset = typeof opts.basePercent === "number" ? opts.basePercent : 0;
+          const span = typeof opts.spanPercent === "number" ? opts.spanPercent : 100;
+          progressPollId = setInterval(async () => {
+            try {
+              const r = await fetch(`${BRIDGE_URL}/local/progress`, { cache: "no-store" });
+              if (!r.ok) return;
+              const p = await r.json();
+              if (p && p.ok && p.running) {
+                if (p.stage) progressDetailText = p.stage;
+                if (typeof p.percent === "number") {
+                  progressPercent = baseOffset + (p.percent * span) / 100;
+                }
+                renderProgress();
+              }
+            } catch (_) {}
+          }, 750);
+        }
+      },
+      updateProgress(label, percent, detail) {
+        if (label !== undefined && label !== null) progressLabelText = label;
+        if (percent !== undefined) progressPercent = percent;
+        if (detail !== undefined) progressDetailText = detail;
+        renderProgress();
+      },
+      stopProgress() {
+        stopProgressInternal();
+      },
+      addActionButton(label, onClick) {
+        let row = bubble.querySelector(".plan-action-row");
+        if (!row) {
+          row = document.createElement("div");
+          row.className = "plan-action-row";
+          bubble.appendChild(row);
+        }
+        const btn = document.createElement("button");
+        btn.className = "plan-confirm-btn";
+        btn.textContent = label;
+        btn.addEventListener("click", () => onClick(btn));
+        row.appendChild(btn);
+        scrollToBottom();
+        return btn;
+      },
       addTool(name) {
         const str = String(name || "").trim();
         // Hide noisy internal MCP schema JSON file reads
@@ -227,6 +623,7 @@
         scrollToBottom();
       },
       appendToken(chunk) {
+        stopProgressInternal();
         const th = activityList.querySelector(".activity-item.thought");
         if (th) th.remove();
         this.rawText += chunk;
@@ -239,8 +636,21 @@
         scrollToBottom();
       },
       setError(errText) {
+        stopProgressInternal();
         wrap.className = "msg assistant error";
         bubble.textContent = `เกิดข้อผิดพลาด: ${errText}`;
+        const reportBtn = document.createElement("button");
+        reportBtn.className = "error-report-btn";
+        reportBtn.textContent = "📤 แจ้งบั๊กนี้บน GitHub";
+        reportBtn.addEventListener("click", () => {
+          openGitHubIssue({
+            type: "bug",
+            title: String(errText || "").slice(0, 65),
+            errorText: String(errText || ""),
+          });
+        });
+        bubble.appendChild(document.createElement("br"));
+        bubble.appendChild(reportBtn);
         scrollToBottom();
       }
     };
@@ -275,7 +685,16 @@
       return { type: "jsx", fn: "quickAutoSortBins", label: "จัดไฟล์เข้า Bin" };
     }
     if (/^(ซูมสลับคัต|ซูมสลับ|punch\s*in|punch-in|ซูม\s*punch)$/.test(t)) {
-      return { type: "jsx", fn: "quickPunchInZoom", label: "ซูมสลับคัต" };
+      return { type: "jsx_arg", fn: "quickPunchInZoom", arg: getEditSettings().zoomScale, label: "ซูมสลับคัต" };
+    }
+    if (/^(จับจังหวะเพลง|ปัก\s*beat|beat\s*detect|beat\s*markers?|จังหวะเพลง)$/.test(t)) {
+      return { type: "local", action: "localBeats", label: "ปัก Marker ตามจังหวะเพลง (Beat Detect)" };
+    }
+    if (/^(จับเทคซ้ำ|จับเทคพูดซ้ำ|เทคซ้ำ|repeated\s*takes?)$/.test(t)) {
+      return { type: "takes", label: "จับเทคพูดซ้ำ (0 Token)" };
+    }
+    if (/^(ย้อนกลับก่อนตัด|กู้คืนก่อนตัด|restore\s*backup|undo\s*cut)$/.test(t)) {
+      return { type: "restore_backup", label: "ย้อนกลับก่อนตัด (Restore Backup)" };
     }
     if (/^(ตัดเงียบทิ้ง|ตัดเงียบออก|ตัดช่วงเงียบทิ้ง|jump\s*cut|jumpcut)$/.test(t)) {
       return { type: "local", action: "localJumpcut", label: "ตัดเงียบทิ้ง (Auto Jump-Cut)" };
@@ -381,6 +800,26 @@
     if (/^(ทำซับ|สร้าง\s*srt|ทำซับ\s*srt|ถอดเสียง)$/.test(t)) {
       return { type: "local", action: "localSrt", label: "ทำซับ SRT (Whisper)" };
     }
+    // Project Presets (e.g. "บันทึก preset ติวภาษี", "ใช้ preset ติวภาษี")
+    const mSavePreset = text.trim().match(/^(?:บันทึก|เซฟ|save)\s*preset\s*(?:ชื่อ\s*)?["“]?([^"”]+?)["”]?$/i);
+    if (mSavePreset && mSavePreset[1].trim()) {
+      return { type: "preset_save", name: mSavePreset[1].trim(), label: `บันทึก Preset "${mSavePreset[1].trim()}"` };
+    }
+    const mApplyPreset = text.trim().match(/^(?:ใช้|ใช้งาน|apply|load|โหลด)\s*preset\s*["“]?([^"”]+?)["”]?$/i);
+    if (mApplyPreset && mApplyPreset[1].trim()) {
+      return { type: "preset_apply", name: mApplyPreset[1].trim(), label: `ใช้งาน Preset "${mApplyPreset[1].trim()}"` };
+    }
+    // Auto Split Parts (e.g. "แบ่งตอนละ 15 นาที", "แบ่งพาร์ท 10 นาที", "แบ่งเป็น 4 ตอน", "split 15m")
+    const mSplitMin = t.match(/^(?:แบ่งตอน|แบ่งพาร์ท|แยกตอน|แยกพาร์ท|split(?:\s*parts?)?)\s*(?:ละ|ทุก|ทุกๆ)?\s*(\d+(?:\.\d+)?)\s*(?:นาที|min|mins|m)$/);
+    if (mSplitMin) {
+      const mins = Math.max(1, Number(mSplitMin[1]));
+      return { type: "split", mode: "minutes", value: mins, label: `แบ่งตอนละ ${mins} นาที` };
+    }
+    const mSplitCnt = t.match(/^(?:แบ่ง|แยก|split)\s*(?:เป็น|ออกเป็น)?\s*(\d+)\s*(?:ตอน|พาร์ท|parts?)$/);
+    if (mSplitCnt) {
+      const cnt = Math.max(2, parseInt(mSplitCnt[1], 10));
+      return { type: "split", mode: "count", value: cnt, label: `แบ่งเป็น ${cnt} ตอน` };
+    }
     // Jump playhead: "ไปที่ 1:20" or "ไปที่ 35 วิ" or "playhead 12.5"
     const mMinSec = t.match(/^(?:ไปที่|เลื่อนไปที่|playhead|กระโดดไป)\s*(\d+):(\d+(?:\.\d+)?)$/);
     if (mMinSec) {
@@ -406,7 +845,7 @@
     const matched = [];
     for (const p of parts) {
       const r = matchZeroTokenCommand(p);
-      if (!r || r.type === "local" || r.type === "pipeline") return null;
+      if (!r || r.type === "local" || r.type === "pipeline" || r.type === "split" || r.type === "preset_save" || r.type === "preset_apply" || r.type === "takes" || r.type === "restore_backup") return null;
       matched.push(r);
     }
     return matched;
@@ -465,8 +904,44 @@
         await runLocalWorkflow(routed.action, trimmed);
       } else if (routed.type === "pipeline") {
         await runAutoRoughCutPipeline();
+      } else if (routed.type === "split") {
+        await runSplitPartsPlan({ mode: routed.mode, value: routed.value, addMarkers: true, createSubsequences: true });
+      } else if (routed.type === "preset_save") {
+        await quickSaveProjectPresetByName(routed.name);
+      } else if (routed.type === "preset_apply") {
+        await quickApplyProjectPresetByName(routed.name);
+      } else if (routed.type === "takes") {
+        await runRepeatedTakesScan({});
+      } else if (routed.type === "restore_backup") {
+        appendUserMessage(trimmed);
+        const mUI = createAssistantMessage();
+        if (!lastBackupInfo) {
+          mUI.setError("ยังไม่มี Sequence สำรองในรอบนี้ (ดู Sequence สำรองย้อนหลังได้ใน Bin 99_Backup ครับ)");
+        } else {
+          const r = await evalExtendScriptJson(`quickRestoreSequenceBackup(${JSON.stringify(JSON.stringify(lastBackupInfo))})`);
+          if (r && r.ok) {
+            mUI.appendToken(r.message);
+            mUI.setMeta("⚡ 0 Token • ย้อนกลับก่อนตัดสำเร็จ", true);
+            refreshPremiereContext();
+          } else {
+            mUI.setError((r && r.message) || "กู้คืนไม่สำเร็จ");
+          }
+        }
       }
       return;
+    }
+
+    // Free mode gate: if user typed a non-Command-Router prompt without AGY Pro, show playful gimmick!
+    if (!isProAiAvailable) {
+      promptInput.value = "";
+      autoResizeInput();
+      showFreeGimmickNotice();
+      return;
+    }
+
+    // Switch to full Chat view when sending a real AI prompt
+    if (document.body.classList.contains("mode-toolkit")) {
+      setUiViewMode("chat");
     }
 
     appendUserMessage(trimmed);
@@ -475,6 +950,7 @@
 
     const msgUI = createAssistantMessage();
     setStreamingState(true);
+    msgUI.startProgress("กำลังประมวลผลคำสั่ง AI...", { percent: null });
 
     let ctx = null;
     if (includeContext) {
@@ -644,7 +1120,7 @@
     setStreamingState(true);
     try {
       let clipInfo = null;
-      if (action !== "localJumpcut" && action !== "localFillers" && action !== "localVadCut") {
+      if (action !== "localJumpcut" && action !== "localFillers" && action !== "localVadCut" && action !== "localBeats") {
         msgUI.addTool("อ่านไฟล์สื่อของคลิปที่เลือกใน Premiere Pro");
         const clipRaw = await evalExtendScript("quickGetTargetClipMedia()");
         clipInfo = JSON.parse(clipRaw || "{}");
@@ -656,6 +1132,7 @@
 
       if (action === "localSilence") {
         msgUI.addTool(`FFmpeg auto-threshold: ${clipInfo.clipName}`);
+        msgUI.startProgress(`กำลังหาช่วงเงียบ: ${clipInfo.clipName}`, { pollLocal: true });
         const res = await fetch(`${BRIDGE_URL}/local/silence`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -668,6 +1145,7 @@
         }
         let marked = 0;
         if (data.ranges && data.ranges.length > 0) {
+          msgUI.updateProgress("กำลังปัก Marker ลงบน Timeline...", 95);
           const payload = JSON.stringify({
             ranges: data.ranges,
             timelineStartSec: clipInfo.timelineStartSec,
@@ -689,17 +1167,19 @@
         );
         msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (FFmpeg Local Auto)`, true);
       } else if (action === "localSrt") {
-        msgUI.addTool(`Whisper Local ถอดเสียง: ${clipInfo.clipName} (รอสักครู่...)`);
+        msgUI.addTool(`Whisper Local ถอดเสียง: ${clipInfo.clipName}`);
+        msgUI.startProgress(`กำลังถอดเสียงทำซับ: ${clipInfo.clipName}`, { pollLocal: true });
         const res = await fetch(`${BRIDGE_URL}/local/srt`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mediaPath: clipInfo.mediaPath, language: "th", modelSize: "base" }),
+          body: JSON.stringify({ mediaPath: clipInfo.mediaPath, language: "th" }),
         });
         const data = await res.json();
         if (!data.ok) {
           msgUI.setError(data.error || "ถอดเสียงไม่สำเร็จ");
           return;
         }
+        msgUI.updateProgress("กำลัง Import ไฟล์ .srt เข้า Premiere Pro...", 98);
         msgUI.addTool("Import ไฟล์ .srt เข้า Premiere Pro");
         await evalExtendScript(`quickImportFile(${JSON.stringify(data.srtPath)})`);
         const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
@@ -719,14 +1199,17 @@
         }
 
         const clips = listInfo.clips;
+        const backupInfo = await createAutoBackupIfEnabled(msgUI, "JumpCut");
         const silenceCache = new Map();
         let totalRemoved = 0;
         let totalSavedSec = 0;
         let processedClips = 0;
 
         msgUI.addTool(`กำลังตัดเงียบ${listInfo.scopeLabel} (${clips.length} คลิป • จากขวาไปซ้าย)...`);
+        msgUI.startProgress(`กำลังตัดเงียบ (0/${clips.length} คลิป)`, { percent: 0, pollLocal: true });
 
         for (const c of clips) {
+          msgUI.updateProgress(`กำลังตัดเงียบคลิป ${processedClips + 1}/${clips.length}`, Math.round((processedClips / clips.length) * 100));
           let silData = silenceCache.get(c.mediaPath);
           if (!silData) {
             const res = await fetch(`${BRIDGE_URL}/local/silence`, {
@@ -749,7 +1232,7 @@
             sourceInSec: c.sourceInSec,
             trackType: c.trackType,
             trackIndex: c.trackIndex,
-            padSec: 0.10,
+            padSec: getEditSettings().padSec,
           });
           const cutRaw = await evalExtendScript(`quickRippleCutSilenceOnTimeline(${JSON.stringify(payload)})`);
           const cutRes = JSON.parse(cutRaw || "{}");
@@ -758,6 +1241,7 @@
             totalSavedSec += cutRes.savedSec || 0;
           }
           processedClips++;
+          msgUI.updateProgress(`ตัดเงียบแล้ว ${processedClips}/${clips.length} คลิป`, Math.round((processedClips / clips.length) * 100));
         }
 
         const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
@@ -767,6 +1251,7 @@
           `ตรวจทั้งหมด **${processedClips} คลิป** • ตัดและดึงชิดรวม **${totalRemoved} จุด** (สั้นลง **${totalSavedSec} วินาที**)\n` +
           `*(เคล็ดลับ: ถ้าไม่ได้คลิกเลือกคลิปไหนไว้เลย จะตัดให้ทั้งแทร็ก V1 อัตโนมัติ)*`
         );
+        attachRestoreBackupButton(msgUI, backupInfo);
         msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (ตัดตรงทั้ง Timeline)`, true);
       } else if (action === "localVadCut") {
         msgUI.addTool("อ่านรายการคลิปบน Timeline...");
@@ -777,18 +1262,23 @@
           return;
         }
         const clips = listInfo.clips;
+        const backupInfo = await createAutoBackupIfEnabled(msgUI, "VAD");
         const vadCache = new Map();
         let totalRemoved = 0;
         let totalSavedSec = 0;
 
         msgUI.addTool(`Silero VAD แยกเสียงพูด vs เสียงแทรก (${clips.length} คลิป)...`);
-        for (const c of clips) {
+        msgUI.startProgress(`กำลังวิเคราะห์ VAD (0/${clips.length} คลิป)`, { percent: 0, pollLocal: true });
+        for (let ci = 0; ci < clips.length; ci++) {
+          const c = clips[ci];
+          msgUI.updateProgress(`Silero VAD คลิป ${ci + 1}/${clips.length}`, Math.round((ci / clips.length) * 100));
           let vData = vadCache.get(c.mediaPath);
           if (!vData) {
+            const editCfg = getEditSettings();
             const res = await fetch(`${BRIDGE_URL}/local/vad_nonspeech`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ mediaPath: c.mediaPath, threshold: 0.5, minSilenceMs: 500 }),
+              body: JSON.stringify({ mediaPath: c.mediaPath, threshold: editCfg.vadThreshold, minSilenceMs: editCfg.vadMinSilenceMs }),
             });
             vData = await res.json();
             vadCache.set(c.mediaPath, vData);
@@ -820,9 +1310,9 @@
         totalSavedSec = Math.round(totalSavedSec * 100) / 100;
         msgUI.appendToken(
           `ตัดช่วงไม่พูด/เสียงแทรกด้วย **Silero VAD** (${listInfo.scopeLabel}) เสร็จแล้ว!\n` +
-          `ตัดและดึงชิดทั้งภาพ+เสียงรวม **${totalRemoved} จุด** (สั้นลง **${totalSavedSec} วินาที**)\n` +
-          `*(กด Ctrl+Z ย้อนกลับได้)*`
+          `ตัดและดึงชิดทั้งภาพ+เสียงรวม **${totalRemoved} จุด** (สั้นลง **${totalSavedSec} วินาที**)`
         );
+        attachRestoreBackupButton(msgUI, backupInfo);
         msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Silero VAD Local)`, true);
       } else if (action === "localFillers") {
         msgUI.addTool("อ่านรายการคลิปบน Timeline...");
@@ -833,20 +1323,24 @@
           return;
         }
         const clips = listInfo.clips;
+        const backupInfo = await createAutoBackupIfEnabled(msgUI, "Fillers");
         const fillerCache = new Map();
         let totalRemoved = 0;
         let totalSavedSec = 0;
         const foundWords = {};
 
-        msgUI.addTool(`Whisper GPU (small) ตรวจคำว่า "เอ่อ/อ่า/อืม" (${clips.length} คลิป)...`);
+        msgUI.addTool(`Whisper GPU ตรวจคำว่า "เอ่อ/อ่า/อืม" (${clips.length} คลิป)...`);
+        msgUI.startProgress(`กำลังตรวจคำฟุ่มเฟือย (0/${clips.length} คลิป)`, { percent: 0, pollLocal: true });
         const countedMedia = new Set();
-        for (const c of clips) {
+        for (let ci = 0; ci < clips.length; ci++) {
+          const c = clips[ci];
+          msgUI.updateProgress(`ตรวจคำฟุ่มเฟือยคลิป ${ci + 1}/${clips.length}`, Math.round((ci / clips.length) * 100));
           let fData = fillerCache.get(c.mediaPath);
           if (!fData) {
             const res = await fetch(`${BRIDGE_URL}/local/fillers`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ mediaPath: c.mediaPath, language: "th", modelSize: "small" }),
+              body: JSON.stringify({ mediaPath: c.mediaPath, language: "th", fillerWords: getEditSettings().fillerWords }),
             });
             fData = await res.json();
             fillerCache.set(c.mediaPath, fData);
@@ -888,9 +1382,11 @@
           `ตัดและดึงชิดทั้งภาพ+เสียงรวม **${totalRemoved} จุด** (สั้นลง **${totalSavedSec} วินาที**)` +
           (summaryWords ? `\nคำที่พบ: ${summaryWords}` : "\nไม่พบคำว่า เอ่อ/อ่า/อืม ในช่วงคลิปนี้ครับ")
         );
+        attachRestoreBackupButton(msgUI, backupInfo);
         msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Whisper Local)`, true);
       } else if (action === "localCleanAudio") {
         msgUI.addTool(`FFmpeg ล้างเสียงซ่า + ปรับความดัง: ${clipInfo.clipName}`);
+        msgUI.startProgress(`กำลังคลีนเสียง: ${clipInfo.clipName}`, { pollLocal: true });
         const res = await fetch(`${BRIDGE_URL}/local/clean_audio`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -910,11 +1406,52 @@
           `Import ไฟล์ \`${data.filename}\` เข้า Project Panel เรียบร้อย (ลากมาวางแทนเสียงเดิมได้เลย)`
         );
         msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (FFmpeg Denoise Local)`, true);
+      } else if (action === "localBeats") {
+        msgUI.addTool("อ่านแทร็กเพลง/เสียงบน Timeline...");
+        const mInfo = await evalExtendScriptJson("quickGetMusicClipMedia()");
+        if (!mInfo.ok || !mInfo.mediaPath) {
+          msgUI.setError(mInfo.message || "ไม่พบแทร็กเพลงบน Timeline");
+          return;
+        }
+        const editCfg = getEditSettings();
+        msgUI.addTool(`วิเคราะห์จังหวะเพลง (${mInfo.trackLabel}: ${mInfo.clipName})`);
+        msgUI.startProgress(`กำลังจับจังหวะเพลง: ${mInfo.clipName}`, { pollLocal: true });
+        const res = await fetch(`${BRIDGE_URL}/local/beats`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mediaPath: mInfo.mediaPath,
+            sensitivity: editCfg.beatSensitivity,
+            minGapSec: 0.28,
+          }),
+        });
+        const bData = await res.json();
+        if (!bData || !bData.ok) {
+          msgUI.setError((bData && bData.error) || "จับจังหวะเพลงไม่สำเร็จ");
+          return;
+        }
+        msgUI.updateProgress("กำลังปัก Beat Marker สีฟ้าลงบน Timeline...", 95);
+        const payload = JSON.stringify({
+          beats: bData.beats || [],
+          timelineStartSec: mInfo.timelineStartSec,
+          timelineEndSec: mInfo.timelineEndSec,
+          sourceInSec: mInfo.sourceInSec,
+        });
+        const markRes = await evalExtendScriptJson(`quickAddBeatMarkers(${JSON.stringify(payload)})`);
+        const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
+        const bpmStr = bData.bpm ? ` • ความเร็วประมาณ **${bData.bpm} BPM**` : "";
+        msgUI.appendToken(
+          `🎵 จับจังหวะเพลง \`${mInfo.clipName}\` (${mInfo.trackLabel}) เสร็จแล้ว!${bpmStr}\n` +
+          `ปัก Beat Marker สีฟ้าลงบน Timeline เรียบร้อย **${markRes.added || 0} จุด**\n` +
+          `*(ปรับความไวจับจังหวะเพิ่ม/ลดได้ที่ปุ่ม ⚙ มุมขวาบนครับ)*`
+        );
+        msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Beat Detect Local)`, true);
       }
       refreshPremiereContext();
     } catch (e) {
       msgUI.setError(String(e));
     } finally {
+      msgUI.stopProgress();
       setStreamingState(false);
     }
   }
@@ -979,10 +1516,18 @@
     setStreamingState(true);
     if (runPipelineBtn) runPipelineBtn.disabled = true;
     const summaryLines = [];
+    const totalSteps = stepNames.length;
+    let doneSteps = 0;
+    let backupInfo = null;
+    msgUI.startProgress(`Auto-Rough Cut (0/${totalSteps} ขั้นตอน)`, { percent: 0, pollLocal: true });
 
     try {
+      if (opts.vad || opts.fillers) {
+        backupInfo = await createAutoBackupIfEnabled(msgUI, "RoughCut");
+      }
       // 1. Silero VAD Non-speech Cut
       if (opts.vad) {
+        msgUI.updateProgress(`ขั้น ${doneSteps + 1}/${totalSteps}: ตัดเสียงแทรก VAD`, Math.round((doneSteps / totalSteps) * 100));
         msgUI.addTool("1/5 Silero VAD แยกเสียงพูดและตัดช่วงเงียบ/เสียงแทรก...");
         const listRaw = await evalExtendScript("quickGetTargetClipsMedia()");
         const listInfo = JSON.parse(listRaw || "{}");
@@ -1025,10 +1570,12 @@
           totalSavedSec = Math.round(totalSavedSec * 100) / 100;
           summaryLines.push(`• **🎯 ตัดเสียงแทรก (VAD):** ตัด **${totalRemoved} จุด** (สั้นลง **${totalSavedSec} วิ**)`);
         }
+        doneSteps++;
       }
 
       // 2. Whisper Filler Words Cut (re-read clips because timeline changed!)
       if (opts.fillers) {
+        msgUI.updateProgress(`ขั้น ${doneSteps + 1}/${totalSteps}: ตัดเอ่อ/อ่า`, Math.round((doneSteps / totalSteps) * 100));
         msgUI.addTool("2/5 Whisper GPU ค้นหาและตัดคำว่า เอ่อ/อ่า/อืม...");
         const listRaw = await evalExtendScript("quickGetTargetClipsMedia()");
         const listInfo = JSON.parse(listRaw || "{}");
@@ -1044,7 +1591,7 @@
               const res = await fetch(`${BRIDGE_URL}/local/fillers`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ mediaPath: c.mediaPath, language: "th" }),
+                body: JSON.stringify({ mediaPath: c.mediaPath, language: "th", fillerWords: getEditSettings().fillerWords }),
               });
               fData = await res.json();
               fillCache.set(c.mediaPath, fData);
@@ -1071,18 +1618,22 @@
           totalSavedSec = Math.round(totalSavedSec * 100) / 100;
           summaryLines.push(`• **🗣️ ตัดเอ่อ/อ่า:** ตัด **${totalRemoved} จุด** (สั้นลง **${totalSavedSec} วิ**)`);
         }
+        doneSteps++;
       }
 
       // 3. Direct DeNoise on Timeline
       if (opts.denoise) {
+        msgUI.updateProgress(`ขั้น ${doneSteps + 1}/${totalSteps}: คลีนเสียง (DeNoise)`, Math.round((doneSteps / totalSteps) * 100));
         msgUI.addTool("3/5 ใส่เอฟเฟกต์ DeNoise ลงบนคลิปเสียงใน Timeline...");
         const raw = await evalExtendScript("quickCleanAudioOnTimeline()");
         const res = JSON.parse(raw || "{}");
         summaryLines.push(res.ok ? `• **🧼 คลีนเสียง (DeNoise):** สำเร็จ` : `• **🧼 คลีนเสียง:** ${res.message || "ไม่สำเร็จ"}`);
+        doneSteps++;
       }
 
       // 4. Audio Crossfade (4 frames Constant Power)
       if (opts.crossfade) {
+        msgUI.updateProgress(`ขั้น ${doneSteps + 1}/${totalSteps}: ใส่ Crossfade เสียง`, Math.round((doneSteps / totalSteps) * 100));
         msgUI.addTool("4/5 ใส่ Audio Crossfade (Constant Power 4 เฟรม) ทุกรอยต่อ...");
         const raw = await evalExtendScript("quickAddAudioCrossfade()");
         const res = JSON.parse(raw || "{}");
@@ -1091,10 +1642,12 @@
         } else {
           summaryLines.push(`• **✨ Crossfade เสียง:** ${res.message || "ไม่สำเร็จ"}`);
         }
+        doneSteps++;
       }
 
       // 5. Generate & Import SRT
       if (opts.srt) {
+        msgUI.updateProgress(`ขั้น ${doneSteps + 1}/${totalSteps}: ทำซับ SRT`, Math.round((doneSteps / totalSteps) * 100));
         msgUI.addTool("5/5 Whisper GPU ถอดเสียงสร้างซับ SRT และ Import เข้าโปรเจกต์...");
         const clipRaw = await evalExtendScript("quickGetTargetClipMedia()");
         const clipInfo = JSON.parse(clipRaw || "{}");
@@ -1119,15 +1672,1315 @@
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
       msgUI.appendToken(
         `🚀 **Auto-Rough Cut เสร็จครบทุกขั้นตอนแล้ว!**\n\n` +
-        summaryLines.join("\n") +
-        `\n\n*(กด Ctrl+Z ย้อนกลับได้ทีละขั้นครับ)*`
+        summaryLines.join("\n")
       );
+      attachRestoreBackupButton(msgUI, backupInfo);
       msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Auto-Rough Cut Pipeline)`, true);
       refreshPremiereContext();
     } catch (e) {
       msgUI.setError(`Pipeline หยุดกลางคัน: ${e.message}`);
     } finally {
+      msgUI.stopProgress();
       if (runPipelineBtn) runPipelineBtn.disabled = false;
+      setStreamingState(false);
+    }
+  }
+
+  // --- Auto Split Parts & Episodes ---
+  function parseSrtCues(srtText) {
+    const blocks = String(srtText || "").replace(/\r/g, "").split(/\n\n+/);
+    const tsRe = /(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})/;
+    const cues = [];
+    let maxSec = 0;
+
+    for (const blk of blocks) {
+      const lines = blk.split("\n").map((l) => l.trim()).filter(Boolean);
+      const tsIdx = lines.findIndex((l) => tsRe.test(l));
+      if (tsIdx === -1) continue;
+      const m = lines[tsIdx].match(tsRe);
+      const startSec = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
+      const endSec = Number(m[5]) * 3600 + Number(m[6]) * 60 + Number(m[7]) + Number(m[8]) / 1000;
+      if (endSec > maxSec) maxSec = endSec;
+      const text = lines.slice(tsIdx + 1).join(" ").replace(/<[^>]+>/g, "").trim();
+      if (!text) continue;
+      cues.push({ startSec, endSec, text });
+    }
+    return { cues, maxSec };
+  }
+
+  function remapCuesToEditedTimeline(cues, clips) {
+    if (!Array.isArray(cues) || !cues.length || !Array.isArray(clips) || !clips.length) return [];
+    const mapped = [];
+    for (const cue of cues) {
+      const mid = (cue.startSec + cue.endSec) / 2;
+      for (const cl of clips) {
+        if (mid >= cl.sourceInSec && mid <= cl.sourceOutSec) {
+          const offset = cl.startSec - cl.sourceInSec;
+          const st = Math.max(cl.startSec, cue.startSec + offset);
+          const en = Math.min(cl.endSec, cue.endSec + offset);
+          mapped.push({ startSec: st, endSec: Math.max(st, en), text: cue.text });
+          break;
+        }
+      }
+    }
+    mapped.sort((a, b) => a.startSec - b.startSec);
+    return mapped;
+  }
+
+  function summarizeCuesByMinute(cues) {
+    const byMin = new Map();
+    let maxSec = 0;
+    for (const c of cues) {
+      if (c.endSec > maxSec) maxSec = c.endSec;
+      const mb = Math.floor(Math.max(0, c.startSec) / 60);
+      if (!byMin.has(mb)) byMin.set(mb, []);
+      byMin.get(mb).push(c.text);
+    }
+    const summaryLines = [];
+    const sortedMins = Array.from(byMin.keys()).sort((a, b) => a - b);
+    for (const mb of sortedMins) {
+      const joined = byMin.get(mb).join(" ").slice(0, 160);
+      summaryLines.push(`[${formatClock(mb * 60)}] ${joined}`);
+    }
+    return { summaryText: summaryLines.join("\n"), totalSec: maxSec, bucketCount: sortedMins.length };
+  }
+
+  async function applySplitPartsPlan(parts, opts, confirmBtn) {
+    if (!window.__adobe_cep__) return;
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "⏳ กำลังแบ่งตอนบน Timeline...";
+    }
+    const t0 = performance.now();
+    const resUI = createAssistantMessage();
+    resUI.startProgress(`กำลังสร้าง ${parts.length} ตอนบน Timeline...`, { percent: 50 });
+    try {
+      const payload = JSON.stringify({
+        parts,
+        addMarkers: opts.addMarkers !== false,
+        createSubsequences: opts.createSubsequences !== false,
+        binName: "06_Parts",
+      });
+      const data = await evalExtendScriptJson(`quickApplySplitParts(${JSON.stringify(payload)})`);
+      const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
+      if (data.ok) {
+        resUI.appendToken(data.message || "แบ่งตอนเสร็จสิ้น");
+        resUI.setMeta(`⚡ 0 Token • ${elapsed}s (Auto Split Parts)`, true);
+        if (confirmBtn) confirmBtn.textContent = "✅ แบ่งตอนแล้ว";
+        refreshPremiereContext();
+      } else {
+        resUI.setError(data.message || "แบ่งตอนไม่สำเร็จ");
+        if (confirmBtn) {
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = "✅ ลองยืนยันแบ่งตอนอีกครั้ง";
+        }
+      }
+    } catch (e) {
+      resUI.setError(String(e));
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "✅ ลองยืนยันแบ่งตอนอีกครั้ง";
+      }
+    } finally {
+      resUI.stopProgress();
+    }
+  }
+
+  async function runSplitPartsPlan(opts) {
+    if (isStreaming) return;
+    if (splitDrawer) splitDrawer.hidden = true;
+    if (splitToggleBtn) splitToggleBtn.classList.remove("active");
+
+    const mode = opts.mode || "minutes";
+    const value = Number(opts.value || 15);
+    const addMarkers = opts.addMarkers !== false;
+    const createSubsequences = opts.createSubsequences !== false;
+
+    if (mode === "srt") {
+      let cues = [];
+      let sourceLabel = "";
+      let remappedNote = "";
+      let rawMaxSec = 0;
+
+      // Read sequence context first so we can auto-remap if timeline was already edited
+      let seqCtx = null;
+      if (window.__adobe_cep__) {
+        try {
+          const parsedCtx = await evalExtendScriptJson("quickGetSequenceSplitContext()");
+          if (parsedCtx.ok) seqCtx = parsedCtx;
+        } catch (_) {}
+      }
+
+      if (opts.srtFile) {
+        const srtText = await opts.srtFile.text();
+        const parsed = parseSrtCues(srtText);
+        cues = parsed.cues;
+        rawMaxSec = parsed.maxSec;
+        sourceLabel = opts.srtFile.name;
+      } else if (window.__adobe_cep__) {
+        // Try reading directly from Premiere Timeline Caption Track or Project Panel .srt
+        const capData = await evalExtendScriptJson("quickReadTimelineCaptions()");
+        if (capData.ok && capData.source === "caption_track" && capData.cues.length > 0) {
+          cues = capData.cues;
+          sourceLabel = "Caption Track บน Timeline";
+        } else if (capData.ok && capData.projectSrtPath) {
+          const r = await fetch(`${BRIDGE_URL}/local/read_text`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filePath: capData.projectSrtPath }),
+          });
+          const fData = await r.json();
+          if (fData.ok && fData.text) {
+            const parsed = parseSrtCues(fData.text);
+            cues = parsed.cues;
+            rawMaxSec = parsed.maxSec;
+            sourceLabel = `${fData.filename} (จาก Project Panel)`;
+          }
+        }
+      }
+
+      if (!cues.length) {
+        appendUserMessage("🎞️ แบ่งตอนจากซับ Timeline / .srt");
+        const m = createAssistantMessage();
+        m.setError("ไม่พบซับบน Caption Track หรือใน Project Panel — กรุณากดเลือกไฟล์ .srt ในช่องด้านบนครับ");
+        return;
+      }
+
+      // Auto-remap raw pre-edit .srt timestamps onto the edited Timeline when needed!
+      if (
+        seqCtx &&
+        seqCtx.isEditedTimeline &&
+        sourceLabel !== "Caption Track บน Timeline" &&
+        rawMaxSec > seqCtx.totalDurationSec * 1.05
+      ) {
+        const remapped = remapCuesToEditedTimeline(cues, seqCtx.clips);
+        if (remapped.length > 0) {
+          cues = remapped;
+          remappedNote = ` (แปลง Timestamp จากไฟล์ดิบให้ตรงกับ Timeline ที่ตัดแล้วอัตโนมัติ • เหลือ ${remapped.length} บรรทัด)`;
+        }
+      }
+
+      const summary = summarizeCuesByMinute(cues);
+      if (!summary.bucketCount) {
+        appendUserMessage(`🎞️ แบ่งตอนจาก ${sourceLabel}`);
+        const m = createAssistantMessage();
+        m.setError("ไม่สามารถอ่าน Timestamp จากซับนี้ได้");
+        return;
+      }
+      const aiPrompt =
+        `ช่วยวิเคราะห์จุดเปลี่ยนหัวข้อจากซับ "${sourceLabel}"${remappedNote} (ยาวรวม ${formatClock(summary.totalSec)}) ` +
+        `เพื่อแบ่งเป็นตอนย่อยๆ ที่น่าติดตาม พร้อมระบุช่วงเวลา (MM:SS - MM:SS) และตั้งชื่อแต่ละตอนให้กระชับ:\n\n` +
+        summary.summaryText.slice(0, 9000);
+      await sendPrompt(aiPrompt);
+      return;
+    }
+
+    const t0 = performance.now();
+    const labelText = mode === "count" ? `แบ่งเป็น ${value} ตอน` : `แบ่งตอนละ ${value} นาที`;
+    appendUserMessage(`🎞️ วางแผน${labelText} (0 Token)`);
+    const msgUI = createAssistantMessage();
+
+    if (!window.__adobe_cep__) {
+      msgUI.setError("ฟีเจอร์แบ่งตอนใช้ได้เฉพาะตอนเปิดใน Premiere Pro ครับ");
+      return;
+    }
+
+    setStreamingState(true);
+    msgUI.startProgress(`กำลังวางแผน${labelText}...`, { percent: 10, pollLocal: true });
+
+    try {
+      msgUI.addTool("อ่านโครงสร้าง Timeline และรอยต่อคลิปใน Premiere Pro");
+      const seqCtx = await evalExtendScriptJson("quickGetSequenceSplitContext()");
+      if (!seqCtx.ok) {
+        msgUI.setError(seqCtx.message || "ไม่สามารถอ่านข้อมูล Sequence ได้");
+        return;
+      }
+
+      let parts = [];
+      let snappedCount = 0;
+      let snapMethodLabel = "";
+
+      // Case 1: Edited Timeline (multiple clips) -> Snap directly to nearest real Cut Point on Timeline (0.1s, 100% exact!)
+      if (seqCtx.isEditedTimeline && Array.isArray(seqCtx.cutPoints) && seqCtx.cutPoints.length > 0) {
+        const total = Number(seqCtx.totalDurationSec || 0);
+        const targetLen = mode === "count" ? total / Math.max(2, Math.round(value)) : Math.max(30, value * 60);
+        let nParts = mode === "count" ? Math.max(2, Math.round(value)) : Math.max(1, Math.round(total / targetLen));
+        if (mode !== "count" && nParts < 2 && total > targetLen * 1.15) nParts = 2;
+
+        const windowSec = Math.min(90, Math.max(15, targetLen * 0.25));
+        const boundaries = [0];
+        const snapFlags = [false];
+
+        for (let i = 1; i < nParts; i++) {
+          const ideal = mode === "count" ? targetLen * i : Math.min(total - 15, targetLen * i);
+          let bestT = ideal;
+          let bestDist = Infinity;
+          let snapped = false;
+          for (const cp of seqCtx.cutPoints) {
+            const dist = Math.abs(cp - ideal);
+            if (dist <= windowSec && dist < bestDist && cp > boundaries[boundaries.length - 1] + 10 && cp < total - 10) {
+              bestDist = dist;
+              bestT = cp;
+              snapped = true;
+            }
+          }
+          boundaries.push(Math.round(bestT * 100) / 100);
+          snapFlags.push(snapped);
+        }
+        boundaries.push(Math.round(total * 100) / 100);
+
+        for (let idx = 0; idx < boundaries.length - 1; idx++) {
+          const st = boundaries[idx];
+          const en = boundaries[idx + 1];
+          const isSnap = snapFlags[idx + 1] || false;
+          if (isSnap) snappedCount++;
+          parts.push({
+            index: idx + 1,
+            name: `Part ${String(idx + 1).padStart(2, "0")}`,
+            startSec: st,
+            endSec: en,
+            durationSec: Math.round(Math.max(0, en - st) * 100) / 100,
+            snappedToSilence: isSnap,
+          });
+        }
+        snapMethodLabel = "ลงรอยต่อคลิปบน Timeline ที่ตัดแล้ว";
+      } else if (seqCtx.primaryMediaPath) {
+        // Case 2: Single uncut clip -> FFmpeg silence-snapping
+        msgUI.addTool("FFmpeg สแกนช่วงเงียบเพื่อเลื่อนจุดแบ่งตอนไม่ให้ตัดกลางคำ");
+        const res = await fetch(`${BRIDGE_URL}/local/split_plan`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mediaPath: seqCtx.primaryMediaPath,
+            mode,
+            value,
+          }),
+        });
+        const planData = await res.json();
+        if (planData && planData.ok && Array.isArray(planData.parts) && planData.parts.length) {
+          const seqDur = Number(seqCtx.totalDurationSec || planData.totalDurationSec);
+          const offset = Number(seqCtx.primaryClipStartSec || 0) - Number(seqCtx.primarySourceInSec || 0);
+          parts = planData.parts
+            .map((p, idx) => {
+              const st = Math.max(0, Math.min(seqDur, Math.round((p.startSec + offset) * 100) / 100));
+              const en = idx === planData.parts.length - 1
+                ? seqDur
+                : Math.max(st + 1, Math.min(seqDur, Math.round((p.endSec + offset) * 100) / 100));
+              return {
+                index: idx + 1,
+                name: p.name,
+                startSec: st,
+                endSec: en,
+                durationSec: Math.round(Math.max(0, en - st) * 100) / 100,
+                snappedToSilence: Boolean(p.snappedToSilence),
+              };
+            })
+            .filter((p) => p.endSec > p.startSec + 0.5);
+          snappedCount = planData.snappedCount || 0;
+          snapMethodLabel = "ลงช่วงเงียบอัตโนมัติ";
+        }
+      }
+
+      // Pure timeline math fallback
+      if (!parts.length) {
+        const total = Number(seqCtx.totalDurationSec || 0);
+        const nParts = mode === "count" ? Math.max(2, Math.round(value)) : Math.max(1, Math.round(total / (value * 60)));
+        const step = total / nParts;
+        for (let i = 0; i < nParts; i++) {
+          const st = Math.round(step * i * 100) / 100;
+          const en = i === nParts - 1 ? total : Math.round(step * (i + 1) * 100) / 100;
+          parts.push({
+            index: i + 1,
+            name: `Part ${String(i + 1).padStart(2, "0")}`,
+            startSec: st,
+            endSec: en,
+            durationSec: Math.round((en - st) * 100) / 100,
+            snappedToSilence: false,
+          });
+        }
+      }
+
+      const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
+      const tagWord = seqCtx.isEditedTimeline ? "ลงรอยต่อคลิป" : "ลงช่วงเงียบ";
+      const listMd = parts
+        .map((p) => {
+          const snapTag = p.snappedToSilence ? ` *(${tagWord})*` : "";
+          return `• **${p.name}**: \`${formatClock(p.startSec)} – ${formatClock(p.endSec)}\` (${formatClock(p.durationSec)})${snapTag}`;
+        })
+        .join("\n");
+
+      const actionDesc = [
+        addMarkers ? "ปัก Marker สี" : null,
+        createSubsequences ? "สร้าง Subsequence ใน Bin `06_Parts`" : null,
+      ].filter(Boolean).join(" + ") || "ปัก Marker สี";
+
+      msgUI.appendToken(
+        `🎞️ **แผนแบ่งตอน Sequence \`${seqCtx.sequenceName}\`** (ยาวรวม ${formatClock(seqCtx.totalDurationSec)} • **${parts.length} ตอน**)\n` +
+        (snappedCount > 0 ? `เลื่อนจุดแบ่ง${snapMethodLabel}แล้ว **${snappedCount} จุด** (ไม่ตัดกลางคำ)\n\n` : "\n") +
+        listMd +
+        `\n\nกดปุ่มด้านล่างเพื่อ **${actionDesc}** ได้เลยครับ:`
+      );
+      msgUI.addActionButton(`✅ ยืนยันแบ่ง ${parts.length} ตอนบน Timeline`, (btn) => {
+        applySplitPartsPlan(parts, { addMarkers, createSubsequences }, btn);
+      });
+      msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Auto Split Plan)`, true);
+    } catch (e) {
+      msgUI.setError(String(e));
+    } finally {
+      msgUI.stopProgress();
+      setStreamingState(false);
+    }
+  }
+
+  // --- Project Presets & Reference Memory ---
+  function closeAllDrawers() {
+    if (pipelineDrawer) pipelineDrawer.hidden = true;
+    if (pipelineToggleBtn) pipelineToggleBtn.classList.remove("active");
+    if (splitDrawer) splitDrawer.hidden = true;
+    if (splitToggleBtn) splitToggleBtn.classList.remove("active");
+    if (presetDrawer) presetDrawer.hidden = true;
+    if (presetToggleBtn) presetToggleBtn.classList.remove("active");
+    if (proofDrawer) proofDrawer.hidden = true;
+    if (proofToggleBtn) proofToggleBtn.classList.remove("active");
+    if (editSettingsDrawer) editSettingsDrawer.hidden = true;
+    if (editSettingsBtn) editSettingsBtn.classList.remove("active");
+    if (searchDrawer) searchDrawer.hidden = true;
+    if (searchToggleBtn) searchToggleBtn.classList.remove("active");
+    if (takesDrawer) takesDrawer.hidden = true;
+    if (takesToggleBtn) takesToggleBtn.classList.remove("active");
+    if (feedbackDrawer) feedbackDrawer.hidden = true;
+    if (feedbackToggleBtn) feedbackToggleBtn.classList.remove("active");
+  }
+
+  function renderPresetsUI() {
+    if (presetSelect) {
+      const prev = presetSelect.value;
+      presetSelect.innerHTML = `<option value="">-- สร้างใหม่ / เลือก Preset (${savedPresets.length}) --</option>`;
+      for (const p of savedPresets) {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = (p.id === activePresetId ? "★ " : "") + p.name;
+        presetSelect.appendChild(opt);
+      }
+      if (prev && savedPresets.some((p) => p.id === prev)) {
+        presetSelect.value = prev;
+      } else if (activePresetId && savedPresets.some((p) => p.id === activePresetId)) {
+        presetSelect.value = activePresetId;
+      }
+    }
+    if (activePresetBadge) {
+      const activeP = savedPresets.find((p) => p.id === activePresetId);
+      if (activeP) {
+        activePresetBadge.hidden = false;
+        activePresetBadge.textContent = `📂 ${activeP.name}`;
+        activePresetBadge.title = `กำลังอ้างอิง Preset "${activeP.name}" (คลิกเพื่อจัดการ)`;
+      } else {
+        activePresetBadge.hidden = true;
+      }
+    }
+  }
+
+  function fillPresetForm(p) {
+    if (!p) {
+      if (presetNameInput) presetNameInput.value = "";
+      if (presetWidthInput) presetWidthInput.value = "";
+      if (presetHeightInput) presetHeightInput.value = "";
+      if (presetBinsInput) presetBinsInput.value = "";
+      if (presetAssetsInput) presetAssetsInput.value = "";
+      if (presetStyleInput) presetStyleInput.value = "";
+      if (presetGlossaryInput) presetGlossaryInput.value = "";
+      return;
+    }
+    if (presetNameInput) presetNameInput.value = p.name || "";
+    if (presetWidthInput) presetWidthInput.value = p.width || "";
+    if (presetHeightInput) presetHeightInput.value = p.height || "";
+    if (presetBinsInput) presetBinsInput.value = Array.isArray(p.bins) ? p.bins.join(", ") : "";
+    if (presetAssetsInput) presetAssetsInput.value = Array.isArray(p.assetPaths) ? p.assetPaths.join("\n") : "";
+    if (presetStyleInput) presetStyleInput.value = p.styleNotes || "";
+    if (presetGlossaryInput) presetGlossaryInput.value = p.glossaryText || "";
+  }
+
+  async function loadPresetsFromBridge() {
+    try {
+      const res = await fetch(`${BRIDGE_URL}/presets`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.ok) {
+        savedPresets = Array.isArray(data.presets) ? data.presets : [];
+        activePresetId = data.activePresetId || null;
+        renderPresetsUI();
+        const activeP = savedPresets.find((p) => p.id === activePresetId);
+        if (activeP) fillPresetForm(activeP);
+      }
+    } catch (_) {}
+  }
+
+  async function captureCurrentProjectIntoForm() {
+    if (!window.__adobe_cep__) {
+      if (presetStatusNote) presetStatusNote.textContent = "ต้องเปิดใน Premiere Pro เพื่อดูดสเปก";
+      return;
+    }
+    const data = await evalExtendScriptJson("quickCaptureProjectPreset()");
+    if (!data.ok) {
+      if (presetStatusNote) presetStatusNote.textContent = data.message || "ดูดสเปกไม่สำเร็จ";
+      return;
+    }
+    if (presetNameInput && !presetNameInput.value.trim()) {
+      presetNameInput.value = data.projectName || "Preset ใหม่";
+    }
+    if (presetWidthInput && data.width) presetWidthInput.value = String(data.width);
+    if (presetHeightInput && data.height) presetHeightInput.value = String(data.height);
+    if (presetBinsInput) {
+      const bins = Array.isArray(data.bins) && data.bins.length
+        ? data.bins
+        : ["01_Footage", "02_Audio", "03_Graphics", "04_Sequences", "06_Parts"];
+      presetBinsInput.value = bins.join(", ");
+    }
+    if (presetStatusNote) {
+      presetStatusNote.textContent = `ดูดสเปกแล้ว (${data.width || "?"}x${data.height || "?"} • ${(data.bins || []).length} Bins)`;
+    }
+  }
+
+  function readPresetForm() {
+    const selectedId = presetSelect ? presetSelect.value : "";
+    const bins = (presetBinsInput ? presetBinsInput.value : "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const assetPaths = (presetAssetsInput ? presetAssetsInput.value : "")
+      .split(/\r?\n/)
+      .map((s) => s.trim().replace(/^["']|["']$/g, ""))
+      .filter(Boolean);
+    const checkedSplit = document.querySelector('input[name="splitMode"]:checked');
+    return {
+      id: selectedId || undefined,
+      name: presetNameInput ? presetNameInput.value.trim() : "",
+      width: presetWidthInput ? Number(presetWidthInput.value || 0) : 0,
+      height: presetHeightInput ? Number(presetHeightInput.value || 0) : 0,
+      bins,
+      assetPaths,
+      splitMode: checkedSplit ? checkedSplit.value : "minutes",
+      splitValue: splitValueInput ? Number(splitValueInput.value || 15) : 15,
+      pipelineOpts: getPipelineOptions(),
+      styleNotes: presetStyleInput ? presetStyleInput.value.trim() : "",
+      glossaryText: presetGlossaryInput ? presetGlossaryInput.value.trim() : "",
+    };
+  }
+
+  async function savePresetFromForm(setActive = false) {
+    const payload = readPresetForm();
+    if (!payload.name) {
+      if (presetStatusNote) presetStatusNote.textContent = "กรุณาใส่ชื่อ Preset ก่อนบันทึก";
+      return null;
+    }
+    payload.setActive = setActive;
+    try {
+      const res = await fetch(`${BRIDGE_URL}/presets/save`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data && data.ok) {
+        savedPresets = data.presets || [];
+        activePresetId = data.activePresetId || null;
+        renderPresetsUI();
+        if (presetSelect && data.preset) presetSelect.value = data.preset.id;
+        if (presetStatusNote) presetStatusNote.textContent = `บันทึก Preset "${data.preset.name}" แล้ว`;
+        return data.preset;
+      }
+      if (presetStatusNote) presetStatusNote.textContent = (data && data.error) || "บันทึกไม่สำเร็จ";
+    } catch (e) {
+      if (presetStatusNote) presetStatusNote.textContent = `บันทึกไม่สำเร็จ: ${e.message}`;
+    }
+    return null;
+  }
+
+  async function applyPresetObject(preset) {
+    if (!preset) return;
+    closeAllDrawers();
+    const t0 = performance.now();
+    appendUserMessage(`📂 ใช้งาน Preset "${preset.name}"`);
+    const msgUI = createAssistantMessage();
+
+    // Mark active on Bridge Server so AI automatically gets Reference Memory
+    try {
+      await fetch(`${BRIDGE_URL}/presets/active`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: preset.id }),
+      });
+      activePresetId = preset.id;
+      renderPresetsUI();
+    } catch (_) {}
+
+    // Restore Pipeline & Split preferences into UI
+    if (preset.pipelineOpts) {
+      const po = preset.pipelineOpts;
+      if (pipeVad && typeof po.vad === "boolean") pipeVad.checked = po.vad;
+      if (pipeFillers && typeof po.fillers === "boolean") pipeFillers.checked = po.fillers;
+      if (pipeDenoise && typeof po.denoise === "boolean") pipeDenoise.checked = po.denoise;
+      if (pipeCrossfade && typeof po.crossfade === "boolean") pipeCrossfade.checked = po.crossfade;
+      if (pipeSrt && typeof po.srt === "boolean") pipeSrt.checked = po.srt;
+      savePipelineOptions();
+    }
+    if (preset.splitValue && splitValueInput) {
+      splitValueInput.value = String(preset.splitValue);
+    }
+
+    if (!window.__adobe_cep__) {
+      msgUI.appendToken(`ตั้งค่า Reference Memory เป็น **${preset.name}** เรียบร้อยแล้ว`);
+      msgUI.setMeta("⚡ 0 Token (Reference Active)", true);
+      return;
+    }
+
+    const payload = JSON.stringify({
+      name: preset.name,
+      width: preset.width || 0,
+      height: preset.height || 0,
+      bins: preset.bins || [],
+      assetPaths: preset.assetPaths || [],
+    });
+    const data = await evalExtendScriptJson(`quickApplyProjectPreset(${JSON.stringify(payload)})`);
+    const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+    if (data.ok) {
+      const refNote = (preset.styleNotes || preset.glossaryText)
+        ? "\n• 🧠 **AI Reference Memory:** เปิดใช้งานแล้ว (AI จะอ้างอิงสไตล์/ศัพท์ของงานนี้ให้อัตโนมัติ)"
+        : "";
+      msgUI.appendToken((data.message || "ใช้งาน Preset เสร็จสิ้น") + refNote);
+      msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Project Preset)`, true);
+      refreshPremiereContext();
+    } else {
+      msgUI.setError(data.message || "ใช้งาน Preset ไม่สำเร็จ");
+    }
+  }
+
+  async function quickSaveProjectPresetByName(name) {
+    const t0 = performance.now();
+    appendUserMessage(`📂 บันทึก Preset "${name}"`);
+    const msgUI = createAssistantMessage();
+    const cap = await evalExtendScriptJson("quickCaptureProjectPreset()");
+    if (!cap.ok) {
+      msgUI.setError(cap.message || "ไม่สามารถอ่านสเปกโปรเจกต์ได้");
+      return;
+    }
+    const res = await fetch(`${BRIDGE_URL}/presets/save`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        width: cap.width || 0,
+        height: cap.height || 0,
+        bins: cap.bins || [],
+        pipelineOpts: getPipelineOptions(),
+        setActive: true,
+      }),
+    });
+    const data = await res.json();
+    const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+    if (data && data.ok) {
+      savedPresets = data.presets || [];
+      activePresetId = data.activePresetId || null;
+      renderPresetsUI();
+      msgUI.appendToken(
+        `💾 บันทึก Preset **\"${name}\"** จากโปรเจกต์ปัจจุบันเรียบร้อย!\n` +
+        `• ขนาด Sequence: **${cap.width || "?"}x${cap.height || "?"}**\n` +
+        `• โครงสร้าง Bin: **${(cap.bins || []).length} โฟลเดอร์** (${(cap.bins || []).join(", ") || "ไม่มี"})\n` +
+        `*(เปิดปุ่ม 📂 Preset งานเดิม เพื่อเพิ่มบรีฟสไตล์/ไฟล์ Intro-Logo เพิ่มเติมได้ตลอดครับ)*`
+      );
+      msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (บันทึก Preset)`, true);
+    } else {
+      msgUI.setError((data && data.error) || "บันทึก Preset ไม่สำเร็จ");
+    }
+  }
+
+  async function quickApplyProjectPresetByName(name) {
+    await loadPresetsFromBridge();
+    const found = savedPresets.find((p) => p.name.toLowerCase() === name.toLowerCase())
+      || savedPresets.find((p) => p.name.toLowerCase().includes(name.toLowerCase()));
+    if (!found) {
+      appendUserMessage(`📂 ใช้งาน Preset "${name}"`);
+      const m = createAssistantMessage();
+      m.setError(`ไม่พบ Preset ชื่อ "${name}" (ที่มีอยู่: ${savedPresets.map((p) => p.name).join(", ") || "ยังไม่มี"})`);
+      return;
+    }
+    await applyPresetObject(found);
+  }
+
+  // --- 2-Layer Subtitle Proofreader (0-Token Glossary + AI Timestamp-Safe Patch) ---
+  function parseGlossaryText(txt) {
+    const rules = [];
+    for (const line of String(txt || "").split(/\r?\n/)) {
+      const m = line.match(/^\s*(.+?)\s*(?:=|->|=>|→)\s*(.+?)\s*$/);
+      if (m && m[1] && m[2] && m[1] !== m[2]) {
+        rules.push({ wrong: m[1].trim(), right: m[2].trim() });
+      }
+    }
+    return rules;
+  }
+
+  function formatGlossaryText(rules) {
+    return (rules || []).map((r) => `${r.wrong} = ${r.right}`).join("\n");
+  }
+
+  async function loadGlossaryFromBridge() {
+    try {
+      const res = await fetch(`${BRIDGE_URL}/glossary`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.ok) {
+        savedGlossaryRules = Array.isArray(data.rules) ? data.rules : [];
+        if (proofGlossaryInput) proofGlossaryInput.value = formatGlossaryText(savedGlossaryRules);
+      }
+    } catch (_) {}
+  }
+
+  async function saveGlossaryFromInput() {
+    const rules = parseGlossaryText(proofGlossaryInput ? proofGlossaryInput.value : "");
+    try {
+      const res = await fetch(`${BRIDGE_URL}/glossary/save`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rules }),
+      });
+      const data = await res.json();
+      if (data && data.ok) {
+        savedGlossaryRules = data.rules || [];
+        if (proofStatusNote) proofStatusNote.textContent = `บันทึกคลังคำแก้ประจำแล้ว (${savedGlossaryRules.length} คำ)`;
+        return true;
+      }
+    } catch (e) {
+      if (proofStatusNote) proofStatusNote.textContent = `บันทึกไม่สำเร็จ: ${e.message}`;
+    }
+    return false;
+  }
+
+  function parseSrtExactEntries(srtText) {
+    const blocks = String(srtText || "").replace(/^\uFEFF/, "").replace(/\r/g, "").split(/\n\n+/);
+    const tsRe = /\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}/;
+    const entries = [];
+    for (const blk of blocks) {
+      const lines = blk.split("\n");
+      const tsIdx = lines.findIndex((l) => tsRe.test(l));
+      if (tsIdx === -1) continue;
+      const timeLine = lines[tsIdx].trim();
+      const text = lines.slice(tsIdx + 1).join("\n").trim();
+      if (!text) continue;
+      entries.push({
+        index: entries.length + 1,
+        timeLine,
+        startLabel: timeLine.split("-->")[0].trim().replace(/[,.]\d+$/, ""),
+        text,
+      });
+    }
+    return entries;
+  }
+
+  function buildSrtFromEntries(entries) {
+    return entries.map((e, i) => `${i + 1}\n${e.timeLine}\n${e.text}\n`).join("\n");
+  }
+
+  function applyGlossaryRulesToEntries(entries, rules) {
+    const diffs = [];
+    const updated = entries.map((e) => {
+      let next = e.text;
+      for (const r of rules) {
+        if (!r.wrong || r.wrong === r.right) continue;
+        if (next.includes(r.wrong)) {
+          next = next.split(r.wrong).join(r.right);
+        }
+      }
+      if (next !== e.text) {
+        diffs.push({ index: e.index, startLabel: e.startLabel, before: e.text, after: next, layer: "คลังคำ" });
+      }
+      return { ...e, text: next };
+    });
+    return { entries: updated, diffs };
+  }
+
+  async function resolveProofreadSrtSource() {
+    if (proofSrtFile && proofSrtFile.files && proofSrtFile.files[0]) {
+      const f = proofSrtFile.files[0];
+      return { text: await f.text(), filename: f.name, sourcePath: "" };
+    }
+    if (window.__adobe_cep__) {
+      const capData = await evalExtendScriptJson("quickReadTimelineCaptions()");
+      if (capData.ok && capData.projectSrtPath) {
+        const r = await fetch(`${BRIDGE_URL}/local/read_text`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filePath: capData.projectSrtPath }),
+        });
+        const fData = await r.json();
+        if (fData && fData.ok && fData.text) {
+          return { text: fData.text, filename: fData.filename, sourcePath: capData.projectSrtPath };
+        }
+      }
+    }
+    return null;
+  }
+
+  async function saveAndImportFixedSrt(entries, sourceMeta, confirmBtn) {
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "⏳ กำลังบันทึก _fixed.srt...";
+    }
+    const resUI = createAssistantMessage();
+    try {
+      const srtContent = buildSrtFromEntries(entries);
+      const res = await fetch(`${BRIDGE_URL}/local/save_srt`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: srtContent,
+          sourcePath: sourceMeta.sourcePath || "",
+          filename: sourceMeta.filename || "subtitles.srt",
+        }),
+      });
+      const data = await res.json();
+      if (!data || !data.ok) {
+        resUI.setError((data && data.error) || "บันทึกไฟล์ _fixed.srt ไม่สำเร็จ");
+        if (confirmBtn) {
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = "✅ ลองบันทึกอีกครั้ง";
+        }
+        return;
+      }
+      let importedNote = "";
+      if (window.__adobe_cep__) {
+        const imp = await evalExtendScriptJson(`quickImportFile(${JSON.stringify(data.srtPath)})`);
+        if (imp && imp.ok) importedNote = "\n• Import เข้า Project Panel ของ Premiere Pro เรียบร้อยแล้ว!";
+      }
+      resUI.appendToken(
+        `💾 บันทึกซับที่แก้คำผิดเรียบร้อย (**คง Timestamp เดิม 100%**):\n` +
+        `• ไฟล์: \`${data.srtPath}\`${importedNote}`
+      );
+      resUI.setMeta("⚡ 0 Token (Save & Import _fixed.srt)", true);
+      if (confirmBtn) confirmBtn.textContent = "✅ บันทึก & Import แล้ว";
+    } catch (e) {
+      resUI.setError(String(e));
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "✅ ลองบันทึกอีกครั้ง";
+      }
+    }
+  }
+
+  async function callAiForProofreadBatch(chunkEntries, glossaryHint) {
+    const linesText = chunkEntries.map((e) => `${e.index}|${e.text.replace(/\n/g, " ")}`).join("\n");
+    const prompt =
+      `ตรวจคำผิดภาษาไทย/คำพ้องเสียง/คำทับศัพท์ในซับไตเติลต่อไปนี้ (ห้ามเปลี่ยนความหมาย ห้ามรวมหรือแยกบรรทัด)` +
+      (glossaryHint ? `\nศัพท์เฉพาะที่ถูกต้อง: ${glossaryHint}` : "") +
+      `\nตอบกลับเฉพาะ JSON Array ของบรรทัดที่ต้องแก้เท่านั้น ในรูปแบบ [{"n": เลขบรรทัด, "t": "ข้อความที่แก้แล้ว"}] ถ้าไม่มีคำผิดเลยให้ตอบ [] (ไม่ต้องอธิบายเพิ่ม):\n\n` +
+      linesText;
+
+    const res = await fetch(`${BRIDGE_URL}/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: prompt,
+        oneShot: true,
+        speedMode: "fast",
+        premiereContext: null,
+      }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buf = "";
+    let fullText = "";
+    let usageEvt = null;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const parts = buf.split("\n\n");
+      buf = parts.pop() || "";
+      for (const part of parts) {
+        const line = part.split("\n").find((l) => l.startsWith("data: "));
+        if (!line) continue;
+        const payload = line.slice(6);
+        if (payload === "[DONE]") continue;
+        try {
+          const evt = JSON.parse(payload);
+          if (evt.type === "token") fullText += evt.text || "";
+          if (evt.type === "usage") usageEvt = evt;
+        } catch (_) {}
+      }
+    }
+
+    const m = fullText.match(/\[[\s\S]*\]/);
+    let edits = [];
+    if (m) {
+      try {
+        const parsed = JSON.parse(m[0]);
+        if (Array.isArray(parsed)) edits = parsed;
+      } catch (_) {}
+    }
+    return { edits, usage: usageEvt };
+  }
+
+  async function runSubtitleProofread(useAi) {
+    if (isStreaming) return;
+    closeAllDrawers();
+
+    const t0 = performance.now();
+    appendUserMessage(useAi ? "✍️ ตรวจคำผิด .srt (คลังคำ + AI)" : "✍️ ตรวจคำผิด .srt (ชั้น 1 • 0 Token)");
+    const msgUI = createAssistantMessage();
+
+    setStreamingState(true);
+    msgUI.startProgress("กำลังอ่านไฟล์ซับ .srt...", { percent: 5 });
+
+    try {
+      const src = await resolveProofreadSrtSource();
+      if (!src || !src.text) {
+        msgUI.setError("ไม่พบไฟล์ .srt — กรุณาเลือกไฟล์ .srt ในเมนู ✍️ ตรวจคำผิด หรือ Import .srt เข้า Project Panel ก่อนครับ");
+        return;
+      }
+
+      const entries = parseSrtExactEntries(src.text);
+      if (!entries.length) {
+        msgUI.setError(`ไม่สามารถอ่านบรรทัดซับจากไฟล์ "${src.filename}" ได้`);
+        return;
+      }
+
+      // Layer 1: Merge manual glossary input + active preset glossary rules
+      const rules = parseGlossaryText(proofGlossaryInput ? proofGlossaryInput.value : "");
+      const activeP = savedPresets.find((p) => p.id === activePresetId);
+      if (activeP && activeP.glossaryText) {
+        for (const pr of parseGlossaryText(activeP.glossaryText)) {
+          if (!rules.some((r) => r.wrong === pr.wrong)) rules.push(pr);
+        }
+      }
+
+      msgUI.updateProgress("ชั้น 1: ตรวจด้วยคลังคำแก้ประจำ (0 Token)...", 20);
+      const l1 = applyGlossaryRulesToEntries(entries, rules);
+      let workingEntries = l1.entries;
+      const allDiffs = [...l1.diffs];
+      let totalFreshTok = 0;
+
+      // Layer 2: AI Proofread in batches of 60 lines (preserving 100% timestamps in JS!)
+      if (useAi) {
+        const BATCH_SIZE = 60;
+        const maxLines = Math.min(workingEntries.length, 300); // cap per run to keep token cost predictable
+        const totalBatches = Math.ceil(maxLines / BATCH_SIZE);
+        const glossaryHint = (activeP && activeP.glossaryText) ? activeP.glossaryText : "";
+
+        for (let b = 0; b < totalBatches; b++) {
+          const slice = workingEntries.slice(b * BATCH_SIZE, Math.min(maxLines, (b + 1) * BATCH_SIZE));
+          const pct = 25 + Math.round(((b + 1) / totalBatches) * 70);
+          msgUI.updateProgress(`ชั้น 2: AI ตรวจคำผิดชุดที่ ${b + 1}/${totalBatches}...`, pct);
+          const { edits, usage } = await callAiForProofreadBatch(slice, glossaryHint);
+          if (usage) {
+            const fresh = Math.max(0, (usage.totalTokens || 0) - (usage.cacheReadTokens || 0));
+            totalFreshTok += fresh > 0 ? fresh : (usage.totalTokens || 0);
+          }
+          for (const ed of edits) {
+            const idx = Number(ed.n);
+            const newText = String(ed.t || "").trim();
+            if (!idx || !newText) continue;
+            const target = workingEntries[idx - 1];
+            if (target && target.text !== newText) {
+              allDiffs.push({
+                index: target.index,
+                startLabel: target.startLabel,
+                before: target.text,
+                after: newText,
+                layer: "AI",
+              });
+              target.text = newText;
+            }
+          }
+        }
+        if (totalFreshTok > 0) {
+          sessionTokens += totalFreshTok;
+          sessionTurns += 1;
+          updateSessionTokenUI();
+        }
+      }
+
+      const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
+      if (!allDiffs.length) {
+        msgUI.appendToken(
+          `✅ ตรวจไฟล์ \`${src.filename}\` (${entries.length} บรรทัด) เรียบร้อย — **ไม่พบคำที่ต้องแก้ครับ!**`
+        );
+        msgUI.setMeta(
+          useAi ? `🤖 AI Proofread • ${elapsed}s • ${formatTokens(totalFreshTok)}` : `⚡ 0 Token • ${elapsed}s (คลังคำ ${rules.length} คำ)`,
+          !useAi
+        );
+        return;
+      }
+
+      const previewRows = allDiffs.slice(0, 25).map(
+        (d) => `• \`#${d.index} [${d.startLabel}]\` (${d.layer}): ${d.before} → **${d.after}**`
+      );
+      const moreNote = allDiffs.length > 25 ? `\n*(...และอีก ${allDiffs.length - 25} จุด)*` : "";
+
+      msgUI.appendToken(
+        `✍️ **ตรวจคำผิด \`${src.filename}\` เสร็จแล้ว** (พบจุดแก้ไข **${allDiffs.length} จุด** จาก ${entries.length} บรรทัด • คง Timestamp เดิม 100%)\n\n` +
+        previewRows.join("\n") +
+        moreNote +
+        `\n\nกดปุ่มด้านล่างเพื่อบันทึกเป็น \`_fixed.srt\` และ Import เข้า Premiere Pro:`
+      );
+      msgUI.addActionButton(`✅ บันทึก _fixed.srt & Import (${allDiffs.length} จุด)`, (btn) => {
+        saveAndImportFixedSrt(workingEntries, src, btn);
+      });
+      msgUI.setMeta(
+        useAi ? `🤖 AI Proofread • ${elapsed}s • ${formatTokens(totalFreshTok)}` : `⚡ 0 Token • ${elapsed}s (คลังคำ ${rules.length} คำ)`,
+        !useAi
+      );
+    } catch (e) {
+      msgUI.setError(String(e));
+    } finally {
+      msgUI.stopProgress();
+      setStreamingState(false);
+    }
+  }
+
+  // --- Spoken Word Search -> Jump Playhead (0 Token) ---
+  async function loadSearchSubtitleCues(fileOverride = null) {
+    if (searchSourceNote) searchSourceNote.textContent = "กำลังโหลดซับ...";
+    let cues = [];
+    let label = "";
+    let rawMaxSec = 0;
+
+    let seqCtx = null;
+    if (window.__adobe_cep__) {
+      const ctx = await evalExtendScriptJson("quickGetSequenceSplitContext()");
+      if (ctx && ctx.ok) seqCtx = ctx;
+    }
+
+    if (fileOverride) {
+      const parsed = parseSrtCues(await fileOverride.text());
+      cues = parsed.cues;
+      rawMaxSec = parsed.maxSec;
+      label = fileOverride.name;
+    } else if (window.__adobe_cep__) {
+      const capData = await evalExtendScriptJson("quickReadTimelineCaptions()");
+      if (capData && capData.ok && capData.source === "caption_track" && capData.cues.length > 0) {
+        cues = capData.cues;
+        label = "Caption Track";
+      } else if (capData && capData.ok && capData.projectSrtPath) {
+        const r = await fetch(`${BRIDGE_URL}/local/read_text`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filePath: capData.projectSrtPath }),
+        });
+        const fData = await r.json();
+        if (fData && fData.ok && fData.text) {
+          const parsed = parseSrtCues(fData.text);
+          cues = parsed.cues;
+          rawMaxSec = parsed.maxSec;
+          label = fData.filename;
+        }
+      }
+    }
+
+    if (seqCtx && seqCtx.isEditedTimeline && label !== "Caption Track" && rawMaxSec > seqCtx.totalDurationSec * 1.05) {
+      const remapped = remapCuesToEditedTimeline(cues, seqCtx.clips);
+      if (remapped.length > 0) {
+        cues = remapped;
+        label += " (แปลงเวลาแล้ว)";
+      }
+    }
+
+    searchCuesCache = cues;
+    if (searchSourceNote) {
+      searchSourceNote.textContent = cues.length
+        ? `${label} (${cues.length} บรรทัด)`
+        : "ไม่พบซับ — เลือกไฟล์ .srt ด้านซ้าย";
+    }
+    renderSearchResults();
+  }
+
+  function renderSearchResults() {
+    if (!searchResultsList) return;
+    const q = (searchQueryInput ? searchQueryInput.value : "").trim().toLowerCase();
+    searchResultsList.innerHTML = "";
+    if (!searchCuesCache.length) return;
+
+    const matches = q
+      ? searchCuesCache.filter((c) => c.text.toLowerCase().includes(q)).slice(0, 40)
+      : searchCuesCache.slice(0, 20);
+
+    if (!matches.length) {
+      const empty = document.createElement("div");
+      empty.className = "split-unit";
+      empty.textContent = `ไม่พบคำว่า "${q}" ในซับ`;
+      searchResultsList.appendChild(empty);
+      return;
+    }
+
+    for (const c of matches) {
+      const btn = document.createElement("button");
+      btn.className = "search-hit";
+      btn.title = "คลิกเพื่อเด้ง Playhead ไปยังจุดนี้บน Timeline";
+      btn.innerHTML =
+        `<span class="search-hit-time">${formatClock(c.startSec)}</span>` +
+        `<span class="search-hit-text">${escapeHtml(c.text)}</span>`;
+      btn.addEventListener("click", async () => {
+        if (!window.__adobe_cep__) return;
+        await evalExtendScriptJson(`quickJumpPlayhead(${Number(c.startSec.toFixed(2))})`);
+        refreshPremiereContext();
+      });
+      searchResultsList.appendChild(btn);
+    }
+  }
+
+  // --- Repeated Takes Detector (0 Token • Bigram + Prefix Similarity for Thai/EN) ---
+  function normalizeForTakeCompare(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/[\s.,!?;:"'()\[\]{}\-–—…]+/g, "");
+  }
+
+  function takeSimilarityScore(a, b) {
+    const na = normalizeForTakeCompare(a);
+    const nb = normalizeForTakeCompare(b);
+    if (na.length < 6 || nb.length < 6) return 0;
+    if (na === nb) return 1;
+
+    // 1. Prefix overlap (common when speaker restarts a sentence!)
+    const minLen = Math.min(na.length, nb.length);
+    let prefixMatch = 0;
+    while (prefixMatch < minLen && na[prefixMatch] === nb[prefixMatch]) prefixMatch++;
+    const prefixRatio = prefixMatch >= 6 ? prefixMatch / minLen : 0;
+
+    // 2. Character bigram Dice coefficient (works great for Thai without word spaces)
+    const bigramsA = new Map();
+    for (let i = 0; i < na.length - 1; i++) {
+      const bg = na.slice(i, i + 2);
+      bigramsA.set(bg, (bigramsA.get(bg) || 0) + 1);
+    }
+    let overlap = 0;
+    for (let j = 0; j < nb.length - 1; j++) {
+      const bg = nb.slice(j, j + 2);
+      const cnt = bigramsA.get(bg) || 0;
+      if (cnt > 0) {
+        overlap++;
+        bigramsA.set(bg, cnt - 1);
+      }
+    }
+    const dice = (2 * overlap) / (na.length - 1 + (nb.length - 1));
+    return Math.max(dice, prefixRatio);
+  }
+
+  function detectRepeatedTakes(cues, minSim = 0.60, maxGapSec = 35) {
+    const groups = [];
+    const used = new Set();
+
+    for (let i = 0; i < cues.length; i++) {
+      if (used.has(i)) continue;
+      const chain = [i];
+      let lastIdx = i;
+
+      for (let j = i + 1; j < Math.min(cues.length, lastIdx + 7); j++) {
+        if (used.has(j)) continue;
+        if (cues[j].startSec - cues[lastIdx].endSec > maxGapSec) break;
+        const sim = takeSimilarityScore(cues[lastIdx].text, cues[j].text);
+        if (sim >= minSim) {
+          chain.push(j);
+          lastIdx = j;
+        }
+      }
+
+      if (chain.length >= 2) {
+        chain.forEach((idx) => used.add(idx));
+        const items = chain.map((idx) => cues[idx]);
+        groups.push({
+          oldTakes: items.slice(0, -1),
+          keptTake: items[items.length - 1],
+        });
+      }
+    }
+    return groups;
+  }
+
+  async function runRepeatedTakesScan(opts = {}) {
+    if (isStreaming) return;
+    closeAllDrawers();
+
+    const minSim = Math.max(0.4, Math.min(0.9, Number(opts.minSim || 0.60)));
+    const maxGapSec = Math.max(10, Math.min(120, Number(opts.maxGapSec || 35)));
+    const t0 = performance.now();
+
+    appendUserMessage("🔁 สแกนหาเทคพูดซ้ำ (0 Token)");
+    const msgUI = createAssistantMessage();
+    setStreamingState(true);
+    msgUI.startProgress("กำลังโหลดซับและวิเคราะห์ประโยคซ้ำ...", { percent: 25 });
+
+    try {
+      let cues = [];
+      let label = "";
+      let rawMaxSec = 0;
+
+      let seqCtx = null;
+      if (window.__adobe_cep__) {
+        const ctx = await evalExtendScriptJson("quickGetSequenceSplitContext()");
+        if (ctx && ctx.ok) seqCtx = ctx;
+      }
+
+      if (opts.srtFile) {
+        const parsed = parseSrtCues(await opts.srtFile.text());
+        cues = parsed.cues;
+        rawMaxSec = parsed.maxSec;
+        label = opts.srtFile.name;
+      } else if (window.__adobe_cep__) {
+        const capData = await evalExtendScriptJson("quickReadTimelineCaptions()");
+        if (capData && capData.ok && capData.source === "caption_track" && capData.cues.length > 0) {
+          cues = capData.cues;
+          label = "Caption Track";
+        } else if (capData && capData.ok && capData.projectSrtPath) {
+          const r = await fetch(`${BRIDGE_URL}/local/read_text`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filePath: capData.projectSrtPath }),
+          });
+          const fData = await r.json();
+          if (fData && fData.ok && fData.text) {
+            const parsed = parseSrtCues(fData.text);
+            cues = parsed.cues;
+            rawMaxSec = parsed.maxSec;
+            label = fData.filename;
+          }
+        }
+      }
+
+      // 3. Check sibling .srt next to video file on disk (instant!)
+      if (!cues.length && seqCtx && seqCtx.primaryMediaPath) {
+        try {
+          const sibRes = await fetch(`${BRIDGE_URL}/local/find_sibling_srt`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ mediaPath: seqCtx.primaryMediaPath }),
+          });
+          const sibData = await sibRes.json();
+          if (sibData && sibData.ok && sibData.text) {
+            const parsed = parseSrtCues(sibData.text);
+            cues = parsed.cues;
+            rawMaxSec = parsed.maxSec;
+            label = `${sibData.filename} (โฟลเดอร์เดียวกับคลิป)`;
+          }
+        } catch (_) {}
+      }
+
+      // 4. Still no .srt anywhere -> Auto-transcribe with fast GPU Whisper (0 Token) right on the spot!
+      if (!cues.length && seqCtx && seqCtx.primaryMediaPath) {
+        msgUI.addTool("ยังไม่พบไฟล์ซับ — กำลังถอดเสียงอัตโนมัติด้วย GPU (large-v3-turbo) เพื่อจับเทคซ้ำ...");
+        msgUI.startProgress("กำลังถอดเสียงอัตโนมัติเพื่อจับเทคซ้ำ...", { percent: 5, pollLocal: true });
+        const srtRes = await fetch(`${BRIDGE_URL}/local/srt`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mediaPath: seqCtx.primaryMediaPath,
+            language: "th",
+            modelSize: "large-v3-turbo",
+          }),
+        });
+        const srtData = await srtRes.json();
+        if (srtData && srtData.ok && srtData.srtPath) {
+          const readRes = await fetch(`${BRIDGE_URL}/local/read_text`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filePath: srtData.srtPath }),
+          });
+          const fData = await readRes.json();
+          if (fData && fData.ok && fData.text) {
+            const parsed = parseSrtCues(fData.text);
+            cues = parsed.cues;
+            rawMaxSec = parsed.maxSec;
+            label = `${fData.filename} (ถอดเสียงอัตโนมัติ)`;
+          }
+        } else {
+          msgUI.setError((srtData && srtData.error) || "ถอดเสียงอัตโนมัติไม่สำเร็จ");
+          return;
+        }
+      }
+
+      if (!cues.length) {
+        msgUI.setError("ไม่พบคลิปสื่อหรือซับบน Timeline กรุณาวางคลิปลงบน Timeline ก่อนครับ");
+        return;
+      }
+
+      if (seqCtx && seqCtx.isEditedTimeline && label !== "Caption Track" && rawMaxSec > seqCtx.totalDurationSec * 1.05) {
+        const remapped = remapCuesToEditedTimeline(cues, seqCtx.clips);
+        if (remapped.length > 0) {
+          cues = remapped;
+          label += " (แปลงเวลาแล้ว)";
+        }
+      }
+
+      msgUI.updateProgress("กำลังเปรียบเทียบประโยคพูดซ้ำ...", 75);
+      const groups = detectRepeatedTakes(cues, minSim, maxGapSec);
+      const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+
+      if (!groups.length) {
+        msgUI.appendToken(
+          `✅ สแกนซับ \`${label}\` (${cues.length} บรรทัด) เรียบร้อย — **ไม่พบเทคพูดซ้ำครับ!**\n` +
+          `*(หากอยากให้จับละเอียดขึ้น ลองลดค่าความคล้ายขั้นต่ำจาก ${Math.round(minSim * 100)}% เหลือ 50%)*`
+        );
+        msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Repeated Takes)`, true);
+        return;
+      }
+
+      const oldTakes = [];
+      const lines = [];
+      groups.forEach((g, gi) => {
+        lines.push(`**ชุดที่ ${gi + 1}:**`);
+        g.oldTakes.forEach((ot) => {
+          oldTakes.push(ot);
+          lines.push(`• ❌ \`${formatClock(ot.startSec)}–${formatClock(ot.endSec)}\`: ${ot.text.slice(0, 75)}`);
+        });
+        lines.push(`• ✅ \`${formatClock(g.keptTake.startSec)}–${formatClock(g.keptTake.endSec)}\`: **${g.keptTake.text.slice(0, 75)}** *(เก็บเทคสุดท้าย)*`);
+      });
+
+      const totalOldSec = Math.round(oldTakes.reduce((acc, t) => acc + Math.max(0, t.endSec - t.startSec), 0) * 10) / 10;
+      msgUI.appendToken(
+        `🔁 **พบเทคพูดซ้ำ ${groups.length} ชุด** (เทคเก่า **${oldTakes.length} ช่วง** • รวม ~${totalOldSec} วิ จาก \`${label}\`)\n\n` +
+        lines.slice(0, 32).join("\n") +
+        (lines.length > 32 ? `\n*(...และอีกหลายชุด)*` : "") +
+        `\n\nเลือกจัดการบน Timeline ได้เลย:`
+      );
+
+      msgUI.addActionButton(`🔴 ปัก Marker แดง (${oldTakes.length} จุด)`, async (btn) => {
+        btn.disabled = true;
+        const mUI = createAssistantMessage();
+        const res = await evalExtendScriptJson(`quickMarkRepeatedTakes(${JSON.stringify(JSON.stringify({ takes: oldTakes }))})`);
+        if (res.ok) {
+          mUI.appendToken(res.message);
+          mUI.setMeta("⚡ 0 Token (Mark Repeated Takes)", true);
+          btn.textContent = "✅ ปัก Marker แล้ว";
+        } else {
+          mUI.setError(res.message || "ปัก Marker ไม่สำเร็จ");
+          btn.disabled = false;
+        }
+      });
+
+      msgUI.addActionButton(`✂️ ตัดเทคเก่าทิ้ง (${oldTakes.length} ช่วง)`, async (btn) => {
+        btn.disabled = true;
+        btn.textContent = "⏳ กำลังตัดเทคเก่า...";
+        const mUI = createAssistantMessage();
+        const backupInfo = await createAutoBackupIfEnabled(mUI, "Takes");
+        const res = await evalExtendScriptJson(`quickRippleCutTimelineRanges(${JSON.stringify(JSON.stringify({ ranges: oldTakes }))})`);
+        if (res.ok) {
+          mUI.appendToken(res.message);
+          attachRestoreBackupButton(mUI, backupInfo);
+          mUI.setMeta("⚡ 0 Token (Cut Repeated Takes)", true);
+          btn.textContent = "✅ ตัดเทคเก่าแล้ว";
+          refreshPremiereContext();
+        } else {
+          mUI.setError(res.message || "ตัดเทคเก่าไม่สำเร็จ");
+          btn.disabled = false;
+          btn.textContent = `✂️ ลองตัดเทคเก่าอีกครั้ง`;
+        }
+      });
+
+      msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Repeated Takes)`, true);
+    } catch (e) {
+      msgUI.setError(String(e));
+    } finally {
+      msgUI.stopProgress();
       setStreamingState(false);
     }
   }
@@ -1169,15 +3022,44 @@
 
   newChatBtn.addEventListener("click", resetChat);
 
-  contextToggle.addEventListener("click", () => {
-    includeContext = !includeContext;
-    contextToggle.dataset.active = String(includeContext);
-  });
+  if (contextToggle) {
+    contextToggle.addEventListener("click", () => {
+      includeContext = !includeContext;
+      contextToggle.dataset.active = String(includeContext);
+    });
+  }
+  if (contextToggleCheck) {
+    contextToggleCheck.checked = includeContext;
+    contextToggleCheck.addEventListener("change", () => {
+      includeContext = Boolean(contextToggleCheck.checked);
+    });
+  }
 
   if (oneShotToggle) {
     oneShotToggle.addEventListener("click", () => {
       oneShotMode = !oneShotMode;
       oneShotToggle.dataset.active = String(oneShotMode);
+    });
+  }
+  if (oneShotToggleCheck) {
+    oneShotToggleCheck.checked = oneShotMode;
+    oneShotToggleCheck.addEventListener("change", () => {
+      oneShotMode = Boolean(oneShotToggleCheck.checked);
+    });
+  }
+
+  // Collapsible Toolbar Dock
+  if (toolbarFoldBtn && toolbarDock) {
+    const applyFold = (folded) => {
+      toolbarDock.classList.toggle("folded", folded);
+      toolbarFoldBtn.textContent = folded ? "▴" : "▾";
+      try { localStorage.setItem("agy_toolbar_folded", folded ? "1" : "0"); } catch (_) {}
+    };
+    try {
+      if (localStorage.getItem("agy_toolbar_folded") === "1") applyFold(true);
+    } catch (_) {}
+    toolbarFoldBtn.addEventListener("click", () => {
+      applyFold(!toolbarDock.classList.contains("folded"));
     });
   }
 
@@ -1229,16 +3111,23 @@
     });
   });
 
-  // Toolbar Tabs
+  // Toolbar Tabs (synced between Chat toolbar & Toolkit cards)
   const toolTabs = document.querySelectorAll(".tool-tab");
   const toolPanes = document.querySelectorAll(".tool-pane");
+  const tkTabs = document.querySelectorAll(".tk-tab");
+  const tkPanes = document.querySelectorAll(".toolkit-grid");
   function activateTab(tabName) {
     toolTabs.forEach((t) => t.classList.toggle("active", t.dataset.tab === tabName));
     toolPanes.forEach((p) => p.classList.toggle("active", p.dataset.pane === tabName));
+    tkTabs.forEach((t) => t.classList.toggle("active", t.dataset.tkTab === tabName));
+    tkPanes.forEach((p) => p.classList.toggle("active", p.dataset.tkPane === tabName));
     try { localStorage.setItem("agy_active_tab", tabName); } catch (_) {}
   }
   toolTabs.forEach((tab) => {
     tab.addEventListener("click", () => activateTab(tab.dataset.tab));
+  });
+  tkTabs.forEach((tab) => {
+    tab.addEventListener("click", () => activateTab(tab.dataset.tkTab));
   });
   try {
     const savedTab = localStorage.getItem("agy_active_tab");
@@ -1246,6 +3135,49 @@
       activateTab(savedTab);
     }
   } catch (_) {}
+
+  // Toolkit-First <-> AI Chat View Switcher
+  function setUiViewMode(mode) {
+    const isToolkit = mode !== "chat";
+    document.body.classList.toggle("mode-toolkit", isToolkit);
+    if (viewModeLabel) {
+      viewModeLabel.textContent = isToolkit ? "💬 แชท AI" : "🧰 เครื่องมือ";
+    }
+    try { localStorage.setItem("agy_ui_view", isToolkit ? "toolkit" : "chat"); } catch (_) {}
+    scrollToBottom();
+  }
+  try {
+    const savedView = localStorage.getItem("agy_ui_view");
+    setUiViewMode(savedView === "chat" ? "chat" : "toolkit");
+  } catch (_) {
+    setUiViewMode("toolkit");
+  }
+  if (viewModeBtn) {
+    viewModeBtn.addEventListener("click", () => {
+      const currentlyToolkit = document.body.classList.contains("mode-toolkit");
+      setUiViewMode(currentlyToolkit ? "chat" : "toolkit");
+    });
+  }
+  if (heroPipelineBtn && pipelineDrawer) {
+    heroPipelineBtn.addEventListener("click", () => {
+      const willShow = pipelineDrawer.hidden;
+      closeAllDrawers();
+      pipelineDrawer.hidden = !willShow;
+      if (pipelineToggleBtn) pipelineToggleBtn.classList.toggle("active", willShow);
+    });
+  }
+
+  // Toolkit drawer-opening cards
+  document.querySelectorAll("[data-open-drawer]").forEach((card) => {
+    card.addEventListener("click", () => {
+      const target = card.getAttribute("data-open-drawer");
+      if (target === "takes" && takesToggleBtn) takesToggleBtn.click();
+      else if (target === "split" && splitToggleBtn) splitToggleBtn.click();
+      else if (target === "search" && searchToggleBtn) searchToggleBtn.click();
+      else if (target === "proof" && proofToggleBtn) proofToggleBtn.click();
+      else if (target === "preset") togglePresetDrawer();
+    });
+  });
 
   // Auto-Rough Cut Pipeline Drawer
   restorePipelineOptions();
@@ -1255,33 +3187,246 @@
   if (pipelineToggleBtn && pipelineDrawer) {
     pipelineToggleBtn.addEventListener("click", () => {
       const willShow = pipelineDrawer.hidden;
+      closeAllDrawers();
       pipelineDrawer.hidden = !willShow;
       pipelineToggleBtn.classList.toggle("active", willShow);
     });
   }
   if (pipelineCloseBtn && pipelineDrawer) {
-    pipelineCloseBtn.addEventListener("click", () => {
-      pipelineDrawer.hidden = true;
-      if (pipelineToggleBtn) pipelineToggleBtn.classList.remove("active");
-    });
+    pipelineCloseBtn.addEventListener("click", () => closeAllDrawers());
   }
   if (runPipelineBtn) {
     runPipelineBtn.addEventListener("click", runAutoRoughCutPipeline);
+  }
+
+  // Auto Split Parts Drawer
+  if (splitToggleBtn && splitDrawer) {
+    splitToggleBtn.addEventListener("click", () => {
+      const willShow = splitDrawer.hidden;
+      closeAllDrawers();
+      splitDrawer.hidden = !willShow;
+      splitToggleBtn.classList.toggle("active", willShow);
+    });
+  }
+  if (splitCloseBtn && splitDrawer) {
+    splitCloseBtn.addEventListener("click", () => closeAllDrawers());
+  }
+
+  // Project Presets Drawer
+  function togglePresetDrawer() {
+    if (!presetDrawer) return;
+    const willShow = presetDrawer.hidden;
+    closeAllDrawers();
+    presetDrawer.hidden = !willShow;
+    if (presetToggleBtn) presetToggleBtn.classList.toggle("active", willShow);
+    if (willShow) loadPresetsFromBridge();
+  }
+  if (presetToggleBtn) presetToggleBtn.addEventListener("click", togglePresetDrawer);
+  if (activePresetBadge) activePresetBadge.addEventListener("click", togglePresetDrawer);
+  if (presetCloseBtn) presetCloseBtn.addEventListener("click", () => closeAllDrawers());
+  if (presetSelect) {
+    presetSelect.addEventListener("change", () => {
+      const p = savedPresets.find((x) => x.id === presetSelect.value);
+      fillPresetForm(p || null);
+      if (presetStatusNote) presetStatusNote.textContent = p ? `เลือก "${p.name}"` : "สร้าง Preset ใหม่";
+    });
+  }
+  if (presetCaptureBtn) presetCaptureBtn.addEventListener("click", captureCurrentProjectIntoForm);
+  if (presetSaveBtn) presetSaveBtn.addEventListener("click", () => savePresetFromForm(false));
+  if (presetApplyBtn) {
+    presetApplyBtn.addEventListener("click", async () => {
+      const saved = await savePresetFromForm(true);
+      if (saved) await applyPresetObject(saved);
+    });
+  }
+  if (presetDeleteBtn) {
+    presetDeleteBtn.addEventListener("click", async () => {
+      const id = presetSelect ? presetSelect.value : "";
+      if (!id) return;
+      try {
+        const res = await fetch(`${BRIDGE_URL}/presets/delete`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id }),
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          savedPresets = data.presets || [];
+          activePresetId = data.activePresetId || null;
+          fillPresetForm(null);
+          renderPresetsUI();
+          if (presetStatusNote) presetStatusNote.textContent = "ลบ Preset เรียบร้อย";
+        }
+      } catch (_) {}
+    });
+  }
+
+  // 2-Layer Subtitle Proofreader Drawer
+  if (proofToggleBtn && proofDrawer) {
+    proofToggleBtn.addEventListener("click", () => {
+      const willShow = proofDrawer.hidden;
+      closeAllDrawers();
+      proofDrawer.hidden = !willShow;
+      proofToggleBtn.classList.toggle("active", willShow);
+      if (willShow) loadGlossaryFromBridge();
+    });
+  }
+  if (proofCloseBtn) proofCloseBtn.addEventListener("click", () => closeAllDrawers());
+  if (proofSaveGlossaryBtn) proofSaveGlossaryBtn.addEventListener("click", saveGlossaryFromInput);
+  if (proofRunZeroBtn) {
+    proofRunZeroBtn.addEventListener("click", async () => {
+      await saveGlossaryFromInput();
+      await runSubtitleProofread(false);
+    });
+  }
+  if (proofRunAiBtn) {
+    proofRunAiBtn.addEventListener("click", async () => {
+      await saveGlossaryFromInput();
+      await runSubtitleProofread(true);
+    });
+  }
+  document.querySelectorAll('input[name="splitMode"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      const mode = radio.value;
+      if (splitNumericRow) splitNumericRow.hidden = mode === "srt";
+      if (splitSrtRow) splitSrtRow.hidden = mode !== "srt";
+      if (mode === "count") {
+        if (splitValueInput) splitValueInput.value = "3";
+        if (splitUnitLabel) splitUnitLabel.textContent = "ตอน (0 Token • เลื่อนลงช่วงเงียบอัตโนมัติ)";
+      } else if (mode === "minutes") {
+        if (splitValueInput) splitValueInput.value = "15";
+        if (splitUnitLabel) splitUnitLabel.textContent = "นาที / ตอน (0 Token • เลื่อนลงช่วงเงียบอัตโนมัติ)";
+      }
+    });
+  });
+  if (runSplitPlanBtn) {
+    runSplitPlanBtn.addEventListener("click", () => {
+      const checkedRadio = document.querySelector('input[name="splitMode"]:checked');
+      const mode = checkedRadio ? checkedRadio.value : "minutes";
+      const val = splitValueInput ? Number(splitValueInput.value || 15) : 15;
+      const srtFile = splitSrtFile && splitSrtFile.files && splitSrtFile.files[0] ? splitSrtFile.files[0] : null;
+      runSplitPartsPlan({
+        mode,
+        value: val,
+        srtFile,
+        addMarkers: splitAddMarkers ? splitAddMarkers.checked : true,
+        createSubsequences: splitCreateSubs ? splitCreateSubs.checked : true,
+      });
+    });
+  }
+
+  // Edit Settings Drawer
+  populateEditSettingsUI();
+  if (editSettingsBtn && editSettingsDrawer) {
+    editSettingsBtn.addEventListener("click", () => {
+      const willShow = editSettingsDrawer.hidden;
+      closeAllDrawers();
+      editSettingsDrawer.hidden = !willShow;
+      editSettingsBtn.classList.toggle("active", willShow);
+      if (willShow) {
+        populateEditSettingsUI();
+        if (editSettingsNote) editSettingsNote.textContent = "บันทึกอัตโนมัติในเครื่อง";
+      }
+    });
+  }
+  if (editSettingsCloseBtn) editSettingsCloseBtn.addEventListener("click", () => closeAllDrawers());
+  if (editSettingsSaveBtn) editSettingsSaveBtn.addEventListener("click", saveEditSettingsFromUI);
+  if (editSettingsResetBtn) {
+    editSettingsResetBtn.addEventListener("click", () => {
+      try { localStorage.removeItem("agy_edit_settings"); } catch (_) {}
+      populateEditSettingsUI();
+      if (editSettingsNote) editSettingsNote.textContent = "รีเซ็ตกลับค่าเริ่มต้นแล้ว";
+    });
+  }
+
+  // Spoken Word Search Drawer
+  if (searchToggleBtn && searchDrawer) {
+    searchToggleBtn.addEventListener("click", () => {
+      const willShow = searchDrawer.hidden;
+      closeAllDrawers();
+      searchDrawer.hidden = !willShow;
+      searchToggleBtn.classList.toggle("active", willShow);
+      if (willShow) {
+        if (!searchCuesCache.length) loadSearchSubtitleCues();
+        if (searchQueryInput) searchQueryInput.focus();
+      }
+    });
+  }
+  if (searchCloseBtn) searchCloseBtn.addEventListener("click", () => closeAllDrawers());
+  if (searchReloadBtn) searchReloadBtn.addEventListener("click", () => loadSearchSubtitleCues());
+  if (searchQueryInput) searchQueryInput.addEventListener("input", renderSearchResults);
+  if (searchSrtFile) {
+    searchSrtFile.addEventListener("change", () => {
+      const f = searchSrtFile.files && searchSrtFile.files[0];
+      if (f) loadSearchSubtitleCues(f);
+    });
+  }
+
+  // Repeated Takes Drawer
+  if (takesToggleBtn && takesDrawer) {
+    takesToggleBtn.addEventListener("click", () => {
+      const willShow = takesDrawer.hidden;
+      closeAllDrawers();
+      takesDrawer.hidden = !willShow;
+      takesToggleBtn.classList.toggle("active", willShow);
+    });
+  }
+  if (takesCloseBtn) takesCloseBtn.addEventListener("click", () => closeAllDrawers());
+  if (runTakesBtn) {
+    runTakesBtn.addEventListener("click", () => {
+      const f = takesSrtFile && takesSrtFile.files && takesSrtFile.files[0] ? takesSrtFile.files[0] : null;
+      const simPct = takesSimInput ? Number(takesSimInput.value || 60) : 60;
+      const gapSec = takesGapInput ? Number(takesGapInput.value || 35) : 35;
+      runRepeatedTakesScan({ srtFile: f, minSim: simPct / 100, maxGapSec: gapSec });
+    });
+  }
+
+  // 1-Click GitHub Issues Feedback Drawer
+  if (feedbackToggleBtn && feedbackDrawer) {
+    feedbackToggleBtn.addEventListener("click", () => {
+      const willShow = feedbackDrawer.hidden;
+      closeAllDrawers();
+      feedbackDrawer.hidden = !willShow;
+      feedbackToggleBtn.classList.toggle("active", willShow);
+      if (willShow && fbTitleInput) fbTitleInput.focus();
+    });
+  }
+  if (feedbackCloseBtn) feedbackCloseBtn.addEventListener("click", () => closeAllDrawers());
+  if (fbSendBtn) {
+    fbSendBtn.addEventListener("click", () => {
+      const checked = document.querySelector('input[name="fbType"]:checked');
+      const type = checked ? checked.value : "bug";
+      const title = fbTitleInput ? fbTitleInput.value.trim() : "";
+      const details = fbBodyInput ? fbBodyInput.value.trim() : "";
+      openGitHubIssue({ type, title, details });
+      if (fbTitleInput) fbTitleInput.value = "";
+      if (fbBodyInput) fbBodyInput.value = "";
+      closeAllDrawers();
+    });
   }
 
   document.querySelectorAll(".instant-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const prompt = btn.getAttribute("data-prompt");
       if (prompt) {
+        if (!isProAiAvailable) {
+          showFreeGimmickNotice();
+          return;
+        }
+        setUiViewMode("chat");
         sendPrompt(prompt);
         return;
       }
       const action = btn.getAttribute("data-action");
       if (!action) return;
-      if (action === "localSilence" || action === "localSrt" || action === "localJumpcut" || action === "localVadCut" || action === "localFillers" || action === "localCleanAudio") {
-        runLocalWorkflow(action, btn.textContent.trim());
+      const titleEl = btn.querySelector(".tc-title");
+      const btnLabel = titleEl ? titleEl.textContent.trim() : btn.textContent.trim();
+      if (action === "localSilence" || action === "localSrt" || action === "localJumpcut" || action === "localVadCut" || action === "localFillers" || action === "localCleanAudio" || action === "localBeats") {
+        runLocalWorkflow(action, btnLabel);
+      } else if (action === "quickPunchInZoom") {
+        runInstantActionWithArg("quickPunchInZoom", getEditSettings().zoomScale, btnLabel);
       } else {
-        runInstantAction(action, btn.textContent.trim());
+        runInstantAction(action, btnLabel);
       }
     });
   });
@@ -1289,6 +3434,8 @@
   // Init
   updateSessionTokenUI();
   checkBridgeHealth();
-  refreshPremiereContext();
+  loadPresetsFromBridge();
+  loadGlossaryFromBridge();
+  reloadHostExtendScript().finally(() => refreshPremiereContext());
   setInterval(checkBridgeHealth, 8000);
 })();

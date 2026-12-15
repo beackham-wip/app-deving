@@ -1030,12 +1030,14 @@ function quickRippleCutSilenceOnTimeline(payloadJson) {
     }
 }
 
-function quickPunchInZoom() {
+function quickPunchInZoom(zoomScaleParam) {
     try {
         var proj = app.project;
         if (!proj || !proj.activeSequence) {
             return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
         }
+        var zoomScale = Number(zoomScaleParam);
+        if (!zoomScale || zoomScale < 101 || zoomScale > 200) zoomScale = 112;
         var seq = proj.activeSequence;
         var targets = [];
 
@@ -1061,7 +1063,7 @@ function quickPunchInZoom() {
         var updated = 0;
         for (var idx = 0; idx < targets.length; idx++) {
             var clip = targets[idx];
-            var targetScale = (idx % 2 === 1) ? 112 : 100;
+            var targetScale = (idx % 2 === 1) ? zoomScale : 100;
             if (!clip.components) continue;
             for (var compIdx = 0; compIdx < clip.components.numItems; compIdx++) {
                 var comp = clip.components[compIdx];
@@ -1080,7 +1082,7 @@ function quickPunchInZoom() {
         }
         return JSON.stringify({
             ok: true,
-            message: "ใส่ **Punch-in Zoom (100% ↔ 112%)** ให้" + scopeLabel + " เรียบร้อยแล้ว (**" + updated + " คลิป**)\n*(กด Ctrl+Z ย้อนกลับได้ทันที)*"
+            message: "ใส่ **Punch-in Zoom (100% ↔ " + zoomScale + "%)** ให้" + scopeLabel + " เรียบร้อยแล้ว (**" + updated + " คลิป**)\n*(กด Ctrl+Z ย้อนกลับได้ทันที)*"
         });
     } catch (err) {
         return JSON.stringify({ ok: false, message: "ใส่ Punch-in Zoom ไม่สำเร็จ: " + String(err) });
@@ -1162,5 +1164,779 @@ function quickAutoSortBins() {
         });
     } catch (err) {
         return JSON.stringify({ ok: false, message: "จัดไฟล์เข้า Bin ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickGetSequenceSplitContext() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อนครับ" });
+        }
+        var seq = proj.activeSequence;
+        var maxEnd = 0;
+        var primaryMediaPath = "";
+        var primaryClipStart = 0;
+        var primarySourceIn = 0;
+        var clipCount = 0;
+        var clips = [];
+        var cutMap = {};
+
+        // Collect clips from V1 (or A1 if audio-only) for exact edited-timeline mapping & cut-point snapping
+        var primaryTrack = (seq.videoTracks.numTracks > 0 && seq.videoTracks[0].clips.numItems > 0)
+            ? seq.videoTracks[0]
+            : (seq.audioTracks.numTracks > 0 ? seq.audioTracks[0] : null);
+
+        if (primaryTrack) {
+            for (var c = 0; c < primaryTrack.clips.numItems; c++) {
+                var cl = primaryTrack.clips[c];
+                var st = cl.start ? Number(cl.start.seconds) : 0;
+                var en = cl.end ? Number(cl.end.seconds) : st;
+                var sIn = cl.inPoint ? Number(cl.inPoint.seconds) : 0;
+                var sOut = cl.outPoint ? Number(cl.outPoint.seconds) : (sIn + (en - st));
+                var mp = "";
+                try {
+                    if (cl.projectItem) mp = String(cl.projectItem.getMediaPath() || "");
+                } catch (e) {}
+                clipCount++;
+                if (en > maxEnd) maxEnd = en;
+                if (!primaryMediaPath && mp) {
+                    primaryMediaPath = mp;
+                    primaryClipStart = st;
+                    primarySourceIn = sIn;
+                }
+                clips.push({
+                    startSec: Math.round(st * 1000) / 1000,
+                    endSec: Math.round(en * 1000) / 1000,
+                    sourceInSec: Math.round(sIn * 1000) / 1000,
+                    sourceOutSec: Math.round(sOut * 1000) / 1000,
+                    mediaPath: mp
+                });
+                var keySt = String(Math.round(st * 100));
+                var keyEn = String(Math.round(en * 100));
+                cutMap[keySt] = Math.round(st * 100) / 100;
+                cutMap[keyEn] = Math.round(en * 100) / 100;
+            }
+        }
+
+        // Also check maxEnd across all tracks
+        for (var v = 0; v < seq.videoTracks.numTracks; v++) {
+            var vt = seq.videoTracks[v];
+            for (var vc = 0; vc < vt.clips.numItems; vc++) {
+                if (vt.clips[vc].end && vt.clips[vc].end.seconds > maxEnd) {
+                    maxEnd = vt.clips[vc].end.seconds;
+                }
+            }
+        }
+        for (var a = 0; a < seq.audioTracks.numTracks; a++) {
+            var at = seq.audioTracks[a];
+            for (var ac = 0; ac < at.clips.numItems; ac++) {
+                if (at.clips[ac].end && at.clips[ac].end.seconds > maxEnd) {
+                    maxEnd = at.clips[ac].end.seconds;
+                }
+            }
+        }
+
+        if (maxEnd <= 0) {
+            return JSON.stringify({ ok: false, message: "Sequence ปัจจุบันยังไม่มีคลิปบน Timeline ครับ" });
+        }
+
+        var cutPoints = [];
+        for (var k in cutMap) {
+            if (cutMap.hasOwnProperty(k)) {
+                var val = cutMap[k];
+                if (val > 5.0 && val < maxEnd - 5.0) {
+                    cutPoints.push(val);
+                }
+            }
+        }
+        cutPoints.sort(function(x, y) { return x - y; });
+
+        return JSON.stringify({
+            ok: true,
+            sequenceName: String(seq.name || "Sequence"),
+            totalDurationSec: Math.round(maxEnd * 100) / 100,
+            primaryMediaPath: primaryMediaPath,
+            primaryClipStartSec: Math.round(primaryClipStart * 100) / 100,
+            primarySourceInSec: Math.round(primarySourceIn * 100) / 100,
+            clipCount: clipCount,
+            isEditedTimeline: clipCount > 1,
+            cutPoints: cutPoints,
+            clips: clips
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "อ่านข้อมูล Sequence ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickReadTimelineCaptions() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, cues: [], message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var seq = proj.activeSequence;
+        var cues = [];
+
+        // 1. Try reading directly from Premiere Pro Caption Tracks (when host exposes caption text)
+        try {
+            if (seq.captionTracks && seq.captionTracks.numTracks > 0) {
+                for (var ti = 0; ti < seq.captionTracks.numTracks; ti++) {
+                    var ct = seq.captionTracks[ti];
+                    if (!ct || !ct.clips) continue;
+                    for (var ci = 0; ci < ct.clips.numItems; ci++) {
+                        var cl = ct.clips[ci];
+                        var txt = "";
+                        try { txt = String(cl.name || ""); } catch (e) {}
+                        if (txt) {
+                            cues.push({
+                                startSec: cl.start ? Math.round(Number(cl.start.seconds) * 100) / 100 : 0,
+                                endSec: cl.end ? Math.round(Number(cl.end.seconds) * 100) / 100 : 0,
+                                text: txt
+                            });
+                        }
+                    }
+                    if (cues.length > 0) break;
+                }
+            }
+        } catch (e) {}
+
+        // 2. Also scan Project Panel for any imported .srt file path as fallback
+        var projectSrtPath = "";
+        function findSrtInBin(item) {
+            if (!item || !item.children || projectSrtPath) return;
+            for (var i = 0; i < item.children.numItems; i++) {
+                var ch = item.children[i];
+                if (ch.type === ProjectItemType.BIN) {
+                    findSrtInBin(ch);
+                } else {
+                    try {
+                        var p = String(ch.getMediaPath() || "");
+                        if (/\.srt$/i.test(p)) {
+                            projectSrtPath = p;
+                            return;
+                        }
+                    } catch (e) {}
+                }
+            }
+        }
+        try { findSrtInBin(proj.rootItem); } catch (e) {}
+
+        return JSON.stringify({
+            ok: true,
+            source: cues.length > 0 ? "caption_track" : (projectSrtPath ? "project_srt" : "none"),
+            cues: cues,
+            projectSrtPath: projectSrtPath
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, cues: [], message: String(err) });
+    }
+}
+
+function quickApplySplitParts(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อนครับ" });
+        }
+        var data = JSON.parse(payloadJson);
+        var parts = data.parts || [];
+        if (!parts.length) {
+            return JSON.stringify({ ok: false, message: "ไม่มีรายการตอนที่จะสร้าง" });
+        }
+        var addMarkers = data.addMarkers !== false;
+        var createSubs = data.createSubsequences !== false;
+        var binName = String(data.binName || "06_Parts");
+
+        var seq = proj.activeSequence;
+        var origSeqName = String(seq.name || "Sequence");
+        var origSeqId = seq.sequenceID;
+
+        var markersAdded = 0;
+        var subsCreated = 0;
+        var colorPalette = [0, 6, 3, 2, 4, 7];
+
+        if (addMarkers) {
+            for (var i = 0; i < parts.length; i++) {
+                var p = parts[i];
+                var st = Math.max(0, Number(p.startSec || 0));
+                var en = Math.max(st, Number(p.endSec || st));
+                try {
+                    var mk = seq.markers.createMarker(st);
+                    mk.name = String(p.name || ("Part " + (i + 1)));
+                    mk.comments = "ช่วงเวลา: " + st.toFixed(1) + "s - " + en.toFixed(1) + "s";
+                    try { mk.setColorByIndex(colorPalette[i % colorPalette.length]); } catch (ce) {}
+                    markersAdded++;
+                } catch (me) {}
+            }
+        }
+
+        if (createSubs) {
+            var root = proj.rootItem;
+            var partsBin = null;
+            for (var bi = 0; bi < root.children.numItems; bi++) {
+                var ch = root.children[bi];
+                if (ch.type === ProjectItemType.BIN && String(ch.name) === binName) {
+                    partsBin = ch;
+                    break;
+                }
+            }
+            if (!partsBin) {
+                partsBin = root.createBin(binName);
+            }
+
+            var origIn = -1;
+            var origOut = -1;
+            try { origIn = Number(seq.getInPoint()); } catch (e) {}
+            try { origOut = Number(seq.getOutPoint()); } catch (e) {}
+
+            for (var j = 0; j < parts.length; j++) {
+                var part = parts[j];
+                var pStart = Math.max(0, Number(part.startSec || 0));
+                var pEnd = Math.max(pStart + 0.5, Number(part.endSec || pStart + 1));
+                var safeTitle = String(part.name || ("Part " + (j + 1))).replace(/[\\\/:*?"<>|]/g, " ");
+                var subName = origSeqName + " - " + safeTitle;
+
+                try {
+                    proj.activeSequence = seq;
+                    seq.setInPoint(pStart);
+                    seq.setOutPoint(pEnd);
+                    var sub = seq.createSubsequence(true);
+                    if (sub) {
+                        sub.name = subName;
+                        try {
+                            if (sub.projectItem && partsBin) {
+                                sub.projectItem.moveBin(partsBin);
+                            }
+                        } catch (mvErr) {}
+                        subsCreated++;
+                    }
+                } catch (subErr) {}
+            }
+
+            // Restore original sequence as active
+            try {
+                proj.activeSequence = seq;
+                if (origSeqId && proj.openSequence) {
+                    proj.openSequence(origSeqId);
+                }
+            } catch (e) {}
+            try {
+                if (origIn >= 0) seq.setInPoint(origIn);
+                if (origOut > origIn && origOut >= 0) seq.setOutPoint(origOut);
+            } catch (e) {}
+        }
+
+        var summary = [];
+        if (addMarkers) summary.push("ปัก Marker สี **" + markersAdded + " ตอน** บน Timeline");
+        if (createSubs) summary.push("สร้าง Subsequence แยก **" + subsCreated + " ตอน** เก็บไว้ใน Bin `" + binName + "`");
+
+        return JSON.stringify({
+            ok: true,
+            markersAdded: markersAdded,
+            subsequencesCreated: subsCreated,
+            binName: binName,
+            message: "✂️ แบ่งตอนเสร็จเรียบร้อย!\n• " + summary.join("\n• ")
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "แบ่งตอนไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickCaptureProjectPreset() {
+    try {
+        var proj = app.project;
+        if (!proj) {
+            return JSON.stringify({ ok: false, message: "ยังไม่ได้เปิดโปรเจกต์ใน Premiere Pro" });
+        }
+        var width = 0;
+        var height = 0;
+        var seqName = "";
+        if (proj.activeSequence) {
+            seqName = String(proj.activeSequence.name || "");
+            try {
+                var st = proj.activeSequence.getSettings();
+                if (st) {
+                    width = Number(st.videoFrameWidth || 0);
+                    height = Number(st.videoFrameHeight || 0);
+                }
+            } catch (e) {}
+        }
+
+        var bins = [];
+        var root = proj.rootItem;
+        if (root && root.children) {
+            for (var i = 0; i < root.children.numItems; i++) {
+                var ch = root.children[i];
+                if (ch.type === ProjectItemType.BIN) {
+                    bins.push(String(ch.name || ""));
+                }
+            }
+        }
+
+        return JSON.stringify({
+            ok: true,
+            projectName: String(proj.name || "").replace(/\.prproj$/i, ""),
+            sequenceName: seqName,
+            width: width,
+            height: height,
+            bins: bins
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ดูดสเปกจากโปรเจกต์ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickApplyProjectPreset(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj) {
+            return JSON.stringify({ ok: false, message: "ยังไม่ได้เปิดโปรเจกต์ใน Premiere Pro" });
+        }
+        var data = JSON.parse(payloadJson);
+        var presetName = String(data.name || "Preset");
+        var width = parseInt(data.width, 10) || 0;
+        var height = parseInt(data.height, 10) || 0;
+        var bins = data.bins || [];
+        var assetPaths = data.assetPaths || [];
+
+        var root = proj.rootItem;
+        var existingBins = {};
+        for (var i = 0; i < root.children.numItems; i++) {
+            var ch = root.children[i];
+            if (ch.type === ProjectItemType.BIN) {
+                existingBins[String(ch.name)] = ch;
+            }
+        }
+
+        var binsCreated = 0;
+        for (var b = 0; b < bins.length; b++) {
+            var bName = String(bins[b] || "");
+            if (!bName) continue;
+            if (!existingBins[bName]) {
+                try {
+                    existingBins[bName] = root.createBin(bName);
+                    binsCreated++;
+                } catch (be) {}
+            }
+        }
+
+        var resApplied = false;
+        if (width > 0 && height > 0 && proj.activeSequence) {
+            try {
+                var seq = proj.activeSequence;
+                var st = seq.getSettings();
+                if (st) {
+                    st.videoFrameWidth = width;
+                    st.videoFrameHeight = height;
+                    seq.setSettings(st);
+                    resApplied = true;
+                }
+            } catch (re) {}
+        }
+
+        var assetsImported = 0;
+        var validFiles = [];
+        for (var a = 0; a < assetPaths.length; a++) {
+            var rawPath = String(assetPaths[a] || "");
+            if (!rawPath) continue;
+            try {
+                var f = new File(rawPath);
+                if (f.exists) {
+                    validFiles.push(f.fsName);
+                } else {
+                    var fld = new Folder(rawPath);
+                    if (fld.exists) {
+                        var subFiles = fld.getFiles();
+                        for (var sf = 0; sf < subFiles.length; sf++) {
+                            if (subFiles[sf] instanceof File) {
+                                validFiles.push(subFiles[sf].fsName);
+                            }
+                        }
+                    }
+                }
+            } catch (fe) {}
+        }
+
+        if (validFiles.length > 0) {
+            var targetBin = existingBins["03_Graphics"] || existingBins["01_Footage"] || root;
+            try {
+                var okImp = proj.importFiles(validFiles, true, targetBin, false);
+                if (okImp) assetsImported = validFiles.length;
+            } catch (ie) {}
+        }
+
+        var summary = [];
+        if (binsCreated > 0) summary.push("สร้าง Bin ใหม่ **" + binsCreated + " โฟลเดอร์**");
+        else if (bins.length > 0) summary.push("โครงสร้าง Bin ครบอยู่แล้ว (" + bins.length + " โฟลเดอร์)");
+        if (resApplied) summary.push("ตั้งขนาด Sequence เป็น **" + width + "x" + height + "**");
+        if (assetsImported > 0) summary.push("Import ไฟล์ Asset ประจำงาน **" + assetsImported + " ไฟล์**");
+
+        return JSON.stringify({
+            ok: true,
+            binsCreated: binsCreated,
+            resolutionApplied: resApplied,
+            assetsImported: assetsImported,
+            message: "📂 ใช้งาน Preset **\"" + presetName + "\"** เรียบร้อย!\n• " + (summary.length ? summary.join("\n• ") : "ตั้งเป็น Reference Memory สำหรับ AI แล้ว")
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ใช้งาน Preset ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickGetMusicClipMedia() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อนครับ" });
+        }
+        var seq = proj.activeSequence;
+        var chosen = null;
+        var trackLabel = "";
+
+        // 1. Prefer selected audio clip
+        for (var a = 0; a < seq.audioTracks.numTracks; a++) {
+            var at = seq.audioTracks[a];
+            for (var c = 0; c < at.clips.numItems; c++) {
+                var cl = at.clips[c];
+                if (cl.isSelected() && cl.projectItem) {
+                    try {
+                        if (cl.projectItem.getMediaPath()) {
+                            chosen = cl;
+                            trackLabel = "A" + (a + 1);
+                            break;
+                        }
+                    } catch (e) {}
+                }
+            }
+            if (chosen) break;
+        }
+
+        // 2. Fallback: first audio clip on A2 (BGM), then A1, then A3+
+        if (!chosen) {
+            var order = [];
+            if (seq.audioTracks.numTracks > 1) order.push(1);
+            if (seq.audioTracks.numTracks > 0) order.push(0);
+            for (var t = 2; t < seq.audioTracks.numTracks; t++) order.push(t);
+
+            for (var oi = 0; oi < order.length; oi++) {
+                var tr = seq.audioTracks[order[oi]];
+                for (var ci = 0; ci < tr.clips.numItems; ci++) {
+                    var acl = tr.clips[ci];
+                    if (acl.projectItem) {
+                        try {
+                            if (acl.projectItem.getMediaPath()) {
+                                chosen = acl;
+                                trackLabel = "A" + (order[oi] + 1);
+                                break;
+                            }
+                        } catch (e) {}
+                    }
+                }
+                if (chosen) break;
+            }
+        }
+
+        if (!chosen) {
+            return JSON.stringify({ ok: false, message: "ไม่พบคลิปเพลง/เสียงบน Timeline กรุณาวางหรือคลิกเลือกแทร็กเพลงก่อนครับ" });
+        }
+
+        return JSON.stringify({
+            ok: true,
+            clipName: String(chosen.name || ""),
+            trackLabel: trackLabel,
+            mediaPath: String(chosen.projectItem.getMediaPath() || ""),
+            timelineStartSec: chosen.start ? Number(chosen.start.seconds) : 0,
+            timelineEndSec: chosen.end ? Number(chosen.end.seconds) : 0,
+            sourceInSec: chosen.inPoint ? Number(chosen.inPoint.seconds) : 0
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "อ่านไฟล์เพลงไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickAddBeatMarkers(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var data = JSON.parse(payloadJson);
+        var beats = data.beats || [];
+        var tStart = Number(data.timelineStartSec || 0);
+        var tEnd = Number(data.timelineEndSec || 0);
+        var sIn = Number(data.sourceInSec || 0);
+        var seq = proj.activeSequence;
+
+        var added = 0;
+        for (var i = 0; i < beats.length; i++) {
+            var tlSec = tStart + (Number(beats[i]) - sIn);
+            if (tlSec < tStart || (tEnd > tStart && tlSec > tEnd)) continue;
+            try {
+                var mk = seq.markers.createMarker(tlSec);
+                mk.name = "Beat " + (added + 1);
+                try { mk.setColorByIndex(7); } catch (ce) {} // Cyan
+                added++;
+            } catch (me) {}
+        }
+        return JSON.stringify({ ok: true, added: added });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ปัก Beat Marker ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickMarkRepeatedTakes(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var data = JSON.parse(payloadJson);
+        var takes = data.takes || [];
+        var seq = proj.activeSequence;
+        var added = 0;
+
+        for (var i = 0; i < takes.length; i++) {
+            var tk = takes[i];
+            var st = Math.max(0, Number(tk.startSec || 0));
+            var en = Math.max(st, Number(tk.endSec || st));
+            try {
+                var mk = seq.markers.createMarker(st);
+                mk.name = "เทคซ้ำ #" + (i + 1);
+                mk.comments = String(tk.text || "") + " (" + st.toFixed(1) + "s - " + en.toFixed(1) + "s)";
+                try { mk.setColorByIndex(1); } catch (ce) {} // Red
+                added++;
+            } catch (me) {}
+        }
+        return JSON.stringify({
+            ok: true,
+            added: added,
+            message: "🔴 ปัก Marker สีแดงตรงเทคพูดซ้ำให้แล้ว **" + added + " จุด** บน Timeline!"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ปัก Marker เทคซ้ำไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickRippleCutTimelineRanges(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        app.enableQE();
+        var seq = proj.activeSequence;
+        var qeSeq = qe.project.getActiveSequence();
+        if (!qeSeq) {
+            return JSON.stringify({ ok: false, message: "ไม่สามารถเข้าถึง QE Active Sequence ได้" });
+        }
+
+        var data = JSON.parse(payloadJson);
+        var raw = data.ranges || [];
+        if (!raw.length) {
+            return JSON.stringify({ ok: true, removedCount: 0, savedSec: 0, message: "ไม่มีช่วงที่จะตัดออก" });
+        }
+
+        // Normalize and merge overlapping ranges, then sort descending (right-to-left)
+        var sorted = [];
+        for (var i = 0; i < raw.length; i++) {
+            var s = Math.max(0, Number(raw[i].startSec || 0));
+            var e = Math.max(s, Number(raw[i].endSec || s));
+            if (e - s >= 0.15) {
+                sorted.push({ start: s, end: e });
+            }
+        }
+        sorted.sort(function(a, b) { return a.start - b.start; });
+        var merged = [];
+        for (var m = 0; m < sorted.length; m++) {
+            if (!merged.length || sorted[m].start > merged[merged.length - 1].end + 0.08) {
+                merged.push({ start: sorted[m].start, end: sorted[m].end });
+            } else if (sorted[m].end > merged[merged.length - 1].end) {
+                merged[merged.length - 1].end = sorted[m].end;
+            }
+        }
+        merged.sort(function(a, b) { return b.start - a.start; });
+
+        var settings = seq.getSettings();
+        var frameRate = settings.videoFrameRate;
+        var displayFormat = settings.videoDisplayFormat;
+        var TICKS_PER_SEC = 254016000000;
+
+        function secToTC(sec) {
+            var tm = new Time();
+            tm.ticks = String(Math.round(sec * TICKS_PER_SEC));
+            return tm.getFormatted(frameRate, displayFormat);
+        }
+
+        function removeSliceOnTrack(track, mid, expectedDur) {
+            if (!track) return 0;
+            try { if (track.isLocked && track.isLocked()) return 0; } catch (e) {}
+            for (var ci = track.clips.numItems - 1; ci >= 0; ci--) {
+                var cl = track.clips[ci];
+                var cs = cl.start.seconds;
+                var ce = cl.end.seconds;
+                if (mid >= cs && mid <= ce) {
+                    var cd = ce - cs;
+                    if (cd <= expectedDur + 0.5) {
+                        cl.remove(true, true);
+                        return cd;
+                    }
+                    break;
+                }
+            }
+            return 0;
+        }
+
+        var vTrack = seq.videoTracks.numTracks > 0 ? seq.videoTracks[0] : null;
+        var aTrack = seq.audioTracks.numTracks > 0 ? seq.audioTracks[0] : null;
+        var removed = 0;
+        var savedSec = 0;
+
+        for (var k = 0; k < merged.length; k++) {
+            var r = merged[k];
+            var dur = r.end - r.start;
+            qeSeq.razor(secToTC(r.end));
+            qeSeq.razor(secToTC(r.start));
+            var mid = (r.start + r.end) / 2.0;
+            var dv = removeSliceOnTrack(vTrack, mid, dur);
+            var da = removeSliceOnTrack(aTrack, mid, dur);
+            if (dv > 0 || da > 0) {
+                removed++;
+                savedSec += (dv > 0 ? dv : da);
+            }
+        }
+
+        savedSec = Math.round(savedSec * 100) / 100;
+        return JSON.stringify({
+            ok: true,
+            removedCount: removed,
+            savedSec: savedSec,
+            message: "✂️ ตัดเทคพูดซ้ำและดึงชิดเรียบร้อย **" + removed + " ช่วง** (สั้นลง **" + savedSec + " วิ**)\n*(กด Ctrl+Z ย้อนกลับได้ทันที)*"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ตัดเทคซ้ำไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickCreateSequenceBackup(tagLabel) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var origSeq = proj.activeSequence;
+        var origId = origSeq.sequenceID;
+        var origName = String(origSeq.name || "Sequence");
+
+        // Record existing sequence IDs before cloning
+        var beforeIds = {};
+        for (var i = 0; i < proj.sequences.numSequences; i++) {
+            beforeIds[String(proj.sequences[i].sequenceID)] = true;
+        }
+
+        // Clone active sequence
+        origSeq.clone();
+
+        // Find the newly cloned sequence
+        var clonedSeq = null;
+        for (var j = 0; j < proj.sequences.numSequences; j++) {
+            var s = proj.sequences[j];
+            if (!beforeIds[String(s.sequenceID)]) {
+                clonedSeq = s;
+                break;
+            }
+        }
+        if (!clonedSeq) {
+            return JSON.stringify({ ok: false, message: "ไม่พบ Sequence สำรองหลังการโคลน" });
+        }
+
+        // Format local timestamp HH-MM-SS
+        var now = new Date();
+        function pad2(n) { return n < 10 ? "0" + n : String(n); }
+        var stamp = pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
+        var tag = tagLabel ? (" " + String(tagLabel)) : "";
+        var backupName = origName + " [Backup" + tag + " " + stamp + "]";
+        clonedSeq.name = backupName;
+
+        // Ensure Bin 99_Backup exists and move cloned sequence there
+        var root = proj.rootItem;
+        var backupBin = null;
+        for (var b = 0; b < root.children.numItems; b++) {
+            var ch = root.children[b];
+            if (ch.type === ProjectItemType.BIN && String(ch.name) === "99_Backup") {
+                backupBin = ch;
+                break;
+            }
+        }
+        if (!backupBin) {
+            backupBin = root.createBin("99_Backup");
+        }
+        try {
+            if (clonedSeq.projectItem && backupBin) {
+                clonedSeq.projectItem.moveBin(backupBin);
+            }
+        } catch (mvErr) {}
+
+        // Keep original sequence active
+        try {
+            proj.activeSequence = origSeq;
+            if (proj.openSequence) proj.openSequence(origId);
+        } catch (e) {}
+
+        return JSON.stringify({
+            ok: true,
+            backupSequenceId: String(clonedSeq.sequenceID),
+            backupName: backupName,
+            originalSequenceId: String(origId),
+            originalName: origName
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "สำรอง Sequence ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickRestoreSequenceBackup(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj) {
+            return JSON.stringify({ ok: false, message: "ยังไม่ได้เปิดโปรเจกต์ใน Premiere Pro" });
+        }
+        var data = JSON.parse(payloadJson);
+        var targetId = String(data.backupSequenceId || "");
+        var targetName = String(data.backupName || "");
+
+        var found = null;
+        for (var i = 0; i < proj.sequences.numSequences; i++) {
+            var s = proj.sequences[i];
+            if (targetId && String(s.sequenceID) === targetId) {
+                found = s;
+                break;
+            }
+        }
+        if (!found && targetName) {
+            for (var j = 0; j < proj.sequences.numSequences; j++) {
+                var s2 = proj.sequences[j];
+                if (String(s2.name) === targetName) {
+                    found = s2;
+                    break;
+                }
+            }
+        }
+        if (!found) {
+            return JSON.stringify({ ok: false, message: "ไม่พบ Sequence สำรองในโปรเจกต์ (อาจถูกลบไปแล้ว)" });
+        }
+
+        try {
+            if (proj.openSequence) proj.openSequence(found.sequenceID);
+            proj.activeSequence = found;
+        } catch (e) {}
+
+        return JSON.stringify({
+            ok: true,
+            restoredName: String(found.name),
+            message: "↩️ ย้อนกลับไปเปิด Sequence สำรอง **\"" + String(found.name) + "\"** เรียบร้อยแล้ว! (สภาพก่อนตัด 100%)"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "กู้คืน Sequence สำรองไม่สำเร็จ: " + String(err) });
     }
 }

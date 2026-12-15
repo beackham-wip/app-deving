@@ -12,6 +12,15 @@ os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 
+def emit_progress(percent, stage: str = ""):
+    try:
+        payload = {"percent": None if percent is None else max(0, min(100, int(round(percent)))), "stage": str(stage or "")}
+        sys.stderr.write("@@PROGRESS@@" + json.dumps(payload, ensure_ascii=False) + "\n")
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
 def _decode_audio_16k_f32(media_path: str, speech_clean: bool = False):
     """Decode audio track to 16kHz mono float32 via ffmpeg (bypasses PyAV version mismatch)."""
     cmd = [
@@ -88,8 +97,10 @@ def run_silence_detect(media_path: str, noise_db: str = "auto", min_dur: str = "
     if not media_path or not os.path.exists(media_path):
         return {"ok": False, "error": f"ไม่พบไฟล์สื่อ: {media_path}"}
 
+    emit_progress(10, "กำลังวัดระดับความดังเสียง...")
     min_d = float(min_dur)
     mean_db, max_db = _measure_mean_volume(media_path)
+    emit_progress(45, "กำลังสแกนหาช่วงเงียบ...")
 
     # Build adaptive threshold candidates (handles loud outdoor/vlog noise floors automatically)
     candidates = []
@@ -116,6 +127,7 @@ def run_silence_detect(media_path: str, noise_db: str = "auto", min_dur: str = "
             break
 
     total_sec = round(sum(r["duration"] for r in ranges), 2)
+    emit_progress(100, "สแกนช่วงเงียบเสร็จสิ้น")
     return {
         "ok": True,
         "mediaPath": media_path,
@@ -168,6 +180,7 @@ def run_whisper_srt(media_path: str, language: str = "th", model_size: str = DEF
         return {"ok": False, "error": f"ไม่พบไฟล์สื่อ: {media_path}"}
 
     used_model = model_size or DEFAULT_THAI_SRT_MODEL
+    emit_progress(8, f"กำลังโหลดโมเดล {used_model}...")
     try:
         model = _load_whisper_model(used_model)
     except Exception as e:
@@ -186,7 +199,10 @@ def run_whisper_srt(media_path: str, language: str = "th", model_size: str = DEF
         out_srt = src.with_name(src.stem + "_auto.srt")
 
     # Pre-clean audio in FFmpeg pipe for much better accuracy on outdoor/noisy recordings
+    emit_progress(18, "กำลังเตรียมและคลีนเสียง...")
     audio = _decode_audio_16k_f32(str(src), speech_clean=True)
+    audio_dur = max(1.0, len(audio) / 16000.0)
+    emit_progress(25, "กำลังถอดเสียงด้วย GPU...")
     # Use BatchedInferencePipeline(batch_size=8, beam_size=3) to saturate RTX 3050 (3-4x faster) while keeping Pathumma Thai accuracy
     from faster_whisper import BatchedInferencePipeline
     pipe = BatchedInferencePipeline(model=model)
@@ -205,14 +221,21 @@ def run_whisper_srt(media_path: str, language: str = "th", model_size: str = DEF
 
     lines = []
     count = 0
+    last_pct = 25
     for seg in segments:
         text = (seg.text or "").strip()
         if not text:
             continue
         count += 1
         lines.append(f"{count}\n{fmt_srt_time(seg.start)} --> {fmt_srt_time(seg.end)}\n{text}\n")
+        pct = min(96, 25 + int(71 * min(1.0, float(seg.end) / audio_dur)))
+        if pct >= last_pct + 2:
+            last_pct = pct
+            emit_progress(pct, f"กำลังถอดเสียง... ({count} บรรทัด)")
 
+    emit_progress(98, "กำลังบันทึกไฟล์ .srt...")
     out_srt.write_text("\n".join(lines), encoding="utf-8")
+    emit_progress(100, "สร้างซับเสร็จสิ้น")
     return {
         "ok": True,
         "srtPath": str(out_srt),
@@ -442,50 +465,91 @@ def run_jumpcut_xml(media_path: str, noise_db: str = "auto", min_dur: str = "0.5
     }
 
 
-def run_filler_detect(media_path: str, language: str = "th", model_size: str = "small"):
+DEFAULT_FILLER_WORDS = [
+    "เอ่อ", "อ่า", "อ้า", "อืม", "อือ", "เออ", "เอ๊ะ",
+    "แบบว่า", "ก็คือ", "คือแบบ", "คือว่า", "อย่างเงี้ย", "อย่างงี้", "อะไรอย่างเงี้ย", "ประมาณว่า",
+    "um", "uh", "umm", "uhh", "erm", "er", "hmm",
+]
+
+
+def run_filler_detect(media_path: str, language: str = "th", model_size: str = "small", custom_fillers: str = ""):
     if not media_path or not os.path.exists(media_path):
         return {"ok": False, "error": f"ไม่พบไฟล์สื่อ: {media_path}"}
 
-    filler_exact = {
-        "เอ่อ", "อ่า", "อ้า", "อืม", "อือ", "เออ", "เอ่ออ", "อ่าา",
-        "um", "uh", "umm", "uhh", "erm", "er", "hmm",
-    }
+    filler_list = []
+    if custom_fillers and str(custom_fillers).strip():
+        for tok in re.split(r"[,\n]+", str(custom_fillers)):
+            c = re.sub(r"[\s.,!?;:\"'()\[\]…-]+", "", tok).lower()
+            if c:
+                filler_list.append(c)
+    if not filler_list:
+        filler_list = [re.sub(r"\s+", "", w).lower() for w in DEFAULT_FILLER_WORDS]
+
+    filler_exact = set(filler_list)
     filler_re = re.compile(r"^(?:เอ่อ+|อ่า+|อ้า+|อืม+|อือ+|เออ+|um+|uh+|erm+|hmm+)$", re.IGNORECASE)
 
+    emit_progress(8, f"กำลังถอดรหัสเสียงและโหลดโมเดล ({model_size})...")
     audio = _decode_audio_16k_f32(str(media_path))
+    audio_dur = max(1.0, len(audio) / 16000.0)
+    emit_progress(18, f"กำลังโหลดโมเดล {model_size} บน GPU...")
     pipe, batch_sz = _load_whisper_pipeline(model_size)
+    emit_progress(25, "กำลังตรวจหาคำฟุ่มเฟือย/คำติดปากด้วย GPU...")
+    prompt_hint = " ".join(filler_list[:14])
     segments, _info = pipe.transcribe(
         audio,
         language=language or "th",
         batch_size=batch_sz,
         word_timestamps=True,
         beam_size=1,
-        initial_prompt="เอ่อ อ่า อ้า อืม อือ เออ แบบว่า ก็คือ ครับ ค่ะ",
+        initial_prompt=prompt_hint,
     )
 
     ranges = []
     word_counts = {}
+    last_pct = 25
     for seg in segments:
-        words = getattr(seg, "words", None) or []
-        for w in words:
-            raw = (w.word or "").strip()
-            cleaned = re.sub(r"[\s.,!?;:\"'()\[\]…-]+", "", raw).lower()
-            if not cleaned:
-                continue
-            if cleaned in filler_exact or filler_re.match(cleaned):
-                st = float(w.start or 0.0)
-                en = float(w.end or 0.0)
+        pct = min(96, 25 + int(71 * min(1.0, float(seg.end) / audio_dur)))
+        if pct >= last_pct + 2:
+            last_pct = pct
+            emit_progress(pct, f"กำลังสแกนคำฟุ่มเฟือย... (พบแล้ว {len(ranges)} จุด)")
+        raw_words = getattr(seg, "words", None) or []
+        tokens = []
+        for w in raw_words:
+            c = re.sub(r"[\s.,!?;:\"'()\[\]…-]+", "", (w.word or "").strip()).lower()
+            if c and getattr(w, "start", None) is not None and getattr(w, "end", None) is not None:
+                tokens.append((c, float(w.start), float(w.end)))
+
+        i = 0
+        while i < len(tokens):
+            matched_len = 0
+            matched_key = ""
+            # Check 3-word, 2-word, then 1-word phrases (handles Thai multi-token verbal tics!)
+            for span in (3, 2, 1):
+                if i + span > len(tokens):
+                    continue
+                joined = "".join(tokens[i + k][0] for k in range(span))
+                if joined in filler_exact or (span == 1 and filler_re.match(joined)):
+                    matched_len = span
+                    matched_key = joined
+                    break
+            if matched_len > 0:
+                st = tokens[i][1]
+                en = tokens[i + matched_len - 1][2]
                 dur = round(en - st, 2)
-                if dur >= 0.12 and dur <= 2.5:
+                if dur >= 0.08 and dur <= 2.5:
                     ranges.append({
                         "start": round(st, 2),
                         "end": round(en, 2),
                         "duration": dur,
-                        "word": cleaned,
+                        "word": matched_key,
                     })
-                    word_counts[cleaned] = word_counts.get(cleaned, 0) + 1
+                    word_counts[matched_key] = word_counts.get(matched_key, 0) + 1
+                i += matched_len
+            else:
+                i += 1
 
     total_sec = round(sum(r["duration"] for r in ranges), 2)
+    emit_progress(100, f"สแกนคำฟุ่มเฟือยเสร็จสิ้น (พบ {len(ranges)} จุด)")
     return {
         "ok": True,
         "mediaPath": media_path,
@@ -505,11 +569,13 @@ def run_vad_nonspeech(media_path: str, threshold: float = 0.5, min_silence_ms: i
     except Exception as e:
         return {"ok": False, "error": f"โหลด Silero VAD ไม่ได้: {e}"}
 
+    emit_progress(15, "กำลังถอดรหัสเสียงสำหรับ Silero VAD...")
     audio = _decode_audio_16k_f32(str(media_path))
     total_sec = len(audio) / 16000.0
     if total_sec <= 0:
         return {"ok": False, "error": "ไฟล์เสียงว่างเปล่า"}
 
+    emit_progress(45, "กำลังวิเคราะห์เสียงพูดด้วย Silero VAD...")
     opts = VadOptions(
         threshold=float(threshold),
         min_speech_duration_ms=200,
@@ -517,6 +583,7 @@ def run_vad_nonspeech(media_path: str, threshold: float = 0.5, min_silence_ms: i
         speech_pad_ms=120,
     )
     speech_chunks = get_speech_timestamps(audio, vad_options=opts, sampling_rate=16000)
+    emit_progress(88, "กำลังคำนวณช่วงที่ต้องตัดออก...")
 
     # Invert speech timestamps into non-speech ranges (silence + mouse clicks + car noise when nobody speaks)
     nonspeech = []
@@ -540,6 +607,7 @@ def run_vad_nonspeech(media_path: str, threshold: float = 0.5, min_silence_ms: i
         })
 
     total_ns = round(sum(r["duration"] for r in nonspeech), 2)
+    emit_progress(100, "วิเคราะห์ VAD เสร็จสิ้น")
     return {
         "ok": True,
         "mediaPath": media_path,
@@ -571,15 +639,185 @@ def run_clean_audio(media_path: str):
         "-c:a", "pcm_s16le",
         str(out_wav),
     ]
+    emit_progress(25, "กำลังล้างเสียงรบกวนด้วย FFmpeg...")
     proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0 or not out_wav.exists():
         err_tail = (proc.stderr or "").strip().splitlines()[-3:]
         return {"ok": False, "error": "FFmpeg ล้างเสียงไม่สำเร็จ: " + " | ".join(err_tail)}
 
+    emit_progress(100, "คลีนเสียงเสร็จสิ้น")
     return {
         "ok": True,
         "cleanPath": str(out_wav),
         "filename": out_wav.name,
+    }
+
+
+def run_split_plan(media_path: str, mode: str = "minutes", value: float = 15.0, min_dur: float = 0.45):
+    """Plan episode/part split points snapped to nearest silence (0-Token)."""
+    if not media_path or not os.path.exists(media_path):
+        return {"ok": False, "error": f"ไม่พบไฟล์สื่อ: {media_path}"}
+
+    emit_progress(10, "กำลังอ่านความยาวไฟล์สื่อ...")
+    probe = _probe_media_info(media_path)
+    total_dur = float(probe.get("duration") or 0.0)
+    if total_dur <= 1.0:
+        return {"ok": False, "error": "ไม่สามารถอ่านความยาวไฟล์สื่อได้"}
+
+    emit_progress(25, "กำลังสแกนหาช่วงเงียบเพื่อเลี่ยงการตัดกลางคำ...")
+    sil = run_silence_detect(media_path, "auto", str(min_dur))
+    silences = sil.get("ranges", []) if sil.get("ok") else []
+
+    emit_progress(85, "กำลังคำนวณจุดแบ่งตอนที่เหมาะสม...")
+    if mode == "count":
+        n_parts = max(2, int(round(value)))
+        target_len = total_dur / n_parts
+    else:
+        target_len = max(30.0, float(value) * 60.0)
+        n_parts = max(1, int(round(total_dur / target_len)))
+        if n_parts < 2 and total_dur > target_len * 1.15:
+            n_parts = 2
+
+    if n_parts <= 1:
+        emit_progress(100, "คำนวณแผนแบ่งตอนเสร็จสิ้น")
+        return {
+            "ok": True,
+            "totalDurationSec": round(total_dur, 2),
+            "snappedCount": 0,
+            "parts": [
+                {
+                    "index": 1,
+                    "name": "Part 01",
+                    "startSec": 0.0,
+                    "endSec": round(total_dur, 2),
+                    "durationSec": round(total_dur, 2),
+                    "snappedToSilence": False,
+                }
+            ],
+        }
+
+    # Search window around each ideal split boundary (up to 25% of target_len, capped at 90s)
+    window = min(90.0, max(15.0, target_len * 0.25))
+    boundaries = [0.0]
+    snapped_flags = [False]
+
+    for i in range(1, n_parts):
+        ideal = target_len * i
+        if mode != "count":
+            ideal = min(total_dur - 15.0, ideal)
+        best_t = ideal
+        best_score = None
+        snapped = False
+        for r in silences:
+            mid = (float(r["start"]) + float(r["end"])) / 2.0
+            dist = abs(mid - ideal)
+            if dist <= window and mid > boundaries[-1] + 10.0 and mid < total_dur - 10.0:
+                # Prefer closer to ideal + longer silence pause
+                score = dist - min(float(r["duration"]), 2.5) * 12.0
+                if best_score is None or score < best_score:
+                    best_score = score
+                    best_t = mid
+                    snapped = True
+        boundaries.append(round(best_t, 2))
+        snapped_flags.append(snapped)
+
+    boundaries.append(round(total_dur, 2))
+
+    parts = []
+    snapped_count = 0
+    for idx in range(len(boundaries) - 1):
+        st = boundaries[idx]
+        en = boundaries[idx + 1]
+        is_snap = snapped_flags[idx + 1] if (idx + 1) < len(snapped_flags) else False
+        if is_snap:
+            snapped_count += 1
+        parts.append({
+            "index": idx + 1,
+            "name": f"Part {idx + 1:02d}",
+            "startSec": round(st, 2),
+            "endSec": round(en, 2),
+            "durationSec": round(max(0.0, en - st), 2),
+            "snappedToSilence": is_snap,
+        })
+
+    emit_progress(100, "วางแผนแบ่งตอนเสร็จสิ้น")
+    return {
+        "ok": True,
+        "totalDurationSec": round(total_dur, 2),
+        "snappedCount": snapped_count,
+        "silenceCount": len(silences),
+        "parts": parts,
+    }
+
+
+def run_beat_detect(media_path: str, sensitivity: float = 1.35, min_gap_sec: float = 0.28):
+    """Detect musical beat / onset peaks using pure NumPy energy flux (0-Token, fast)."""
+    if not media_path or not os.path.exists(media_path):
+        return {"ok": False, "error": f"ไม่พบไฟล์เสียง/เพลง: {media_path}"}
+
+    emit_progress(15, "กำลังถอดรหัสเสียงเพลง...")
+    audio = _decode_audio_16k_f32(str(media_path), speech_clean=False)
+    sr = 16000
+    total_sec = len(audio) / float(sr)
+    if total_sec <= 0.5:
+        return {"ok": False, "error": "ไฟล์เสียงสั้นเกินไป"}
+
+    emit_progress(45, "กำลังวิเคราะห์จังหวะเพลง (Onset Energy Flux)...")
+    hop = 256  # 16 ms resolution
+    win = 512
+    n_frames = max(1, (len(audio) - win) // hop)
+    if n_frames < 10:
+        return {"ok": False, "error": "ไฟล์เสียงสั้นเกินไปสำหรับจับจังหวะ"}
+
+    # Frame RMS energy (fast vectorized)
+    idx = np.arange(win)[None, :] + np.arange(n_frames)[:, None] * hop
+    frames = audio[idx]
+    energy = np.sqrt(np.mean(frames * frames, axis=1) + 1e-12)
+
+    # Half-wave rectified onset flux (positive energy jumps = drum/beat hits)
+    flux = np.maximum(0.0, np.diff(energy, prepend=energy[0]))
+
+    # Local adaptive threshold (moving average over ~0.64s = 40 frames)
+    k = 40
+    kernel = np.ones(k, dtype=np.float32) / float(k)
+    local_mean = np.convolve(flux, kernel, mode="same")
+    global_floor = float(np.percentile(flux, 60)) * 0.8 + 1e-5
+    thresh = np.maximum(local_mean * float(sensitivity), global_floor)
+
+    emit_progress(80, "กำลังคัดเลือกจุด Beat ที่ชัดเจน...")
+    min_gap_frames = max(1, int(round(float(min_gap_sec) * sr / hop)))
+    beats = []
+    last_f = -min_gap_frames
+    for i in range(1, n_frames - 1):
+        if flux[i] > thresh[i] and flux[i] >= flux[i - 1] and flux[i] >= flux[i + 1]:
+            if i - last_f >= min_gap_frames:
+                t_sec = round((i * hop) / float(sr), 3)
+                beats.append(t_sec)
+                last_f = i
+
+    # Estimate BPM from median inter-beat interval
+    bpm = None
+    if len(beats) >= 4:
+        diffs = np.diff(np.array(beats, dtype=np.float64))
+        valid = diffs[(diffs >= 0.25) & (diffs <= 1.2)]
+        if len(valid) >= 3:
+            med_ibi = float(np.median(valid))
+            if med_ibi > 0:
+                est = 60.0 / med_ibi
+                while est < 70:
+                    est *= 2.0
+                while est > 180:
+                    est /= 2.0
+                bpm = int(round(est))
+
+    emit_progress(100, "วิเคราะห์จังหวะเพลงเสร็จสิ้น")
+    return {
+        "ok": True,
+        "mediaPath": media_path,
+        "durationSec": round(total_sec, 2),
+        "bpm": bpm,
+        "count": len(beats),
+        "beats": beats[:2000],
     }
 
 
@@ -605,14 +843,23 @@ if __name__ == "__main__":
         res = run_jumpcut_xml(media_path, noise, min_d)
     elif action == "fillers":
         lang = sys.argv[3] if len(sys.argv) > 3 else "th"
-        model_sz = sys.argv[4] if len(sys.argv) > 4 else "base"
-        res = run_filler_detect(media_path, lang, model_sz)
+        model_sz = sys.argv[4] if len(sys.argv) > 4 else "large-v3-turbo"
+        custom_f = sys.argv[5] if len(sys.argv) > 5 else ""
+        res = run_filler_detect(media_path, lang, model_sz, custom_f)
     elif action == "clean_audio":
         res = run_clean_audio(media_path)
     elif action == "vad_nonspeech":
         th = float(sys.argv[3]) if len(sys.argv) > 3 else 0.5
         ms = int(sys.argv[4]) if len(sys.argv) > 4 else 500
         res = run_vad_nonspeech(media_path, th, ms)
+    elif action == "split_plan":
+        mode = sys.argv[3] if len(sys.argv) > 3 else "minutes"
+        val = float(sys.argv[4]) if len(sys.argv) > 4 else 15.0
+        res = run_split_plan(media_path, mode, val)
+    elif action == "beats":
+        sens = float(sys.argv[3]) if len(sys.argv) > 3 else 1.35
+        gap = float(sys.argv[4]) if len(sys.argv) > 4 else 0.28
+        res = run_beat_detect(media_path, sens, gap)
     else:
         res = {"ok": False, "error": f"Unknown action: {action}"}
 
