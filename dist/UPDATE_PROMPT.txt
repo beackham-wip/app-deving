@@ -1,0 +1,24 @@
+ช่วยอัปเดตระบบ "Antigravity Agent Chat" สำหรับ Premiere Pro บนเครื่องนี้ (ติดตั้งไว้แล้ว) ให้เป็นเวอร์ชันล่าสุด 2026-12-14 จากไฟล์ `premiere-agent-chat-update-2026-12-14.zip` ที่ผมวางไว้ (ถ้าหาไม่เจอให้ถามผมว่าไฟล์อยู่ที่ไหน) ทำตามนี้:
+
+1. หาโฟลเดอร์โปรเจกต์เดิม: ดูจาก Shortcut `Antigravity Premiere Chat.lnk` บน Desktop (อ่าน TargetPath ว่าชี้ไป `start-bridge.bat` ที่โฟลเดอร์ไหน) ถ้าไม่มีให้ถามผม
+2. หยุด Bridge Server เดิมที่รันอยู่ (process `node` ที่รัน `server\bridge.js`) — ห้ามปิด node ตัวอื่น เช่น premiere-pro-mcp หรือของ Adobe
+3. สำรองโฟลเดอร์เดิมไว้เป็น `<ชื่อเดิม>_backup_<วันเวลา>`
+4. แตก zip ทับลงโฟลเดอร์โปรเจกต์ (ทับ `cep-panel/`, `server/bridge.js`, `server/local_media.py`, `README.md`, `ROADMAP.md`, `start-bridge.bat`, `deploy-panel.bat`) — ห้ามลบไฟล์อื่นของผม
+5. คัดลอก `cep-panel\*` (รวม `.debug`) ไปทับที่ `%APPDATA%\Adobe\CEP\extensions\com.antigravity.premiere.chat`
+6. เช็ก dependency ที่เวอร์ชันนี้ต้องใช้ (ติดตั้งเฉพาะตัวที่ขาด):
+   - `python -m pip install -U faster-whisper numpy huggingface_hub`
+   - ถ้ามีการ์ดจอ NVIDIA ให้ตรวจว่า `ctranslate2.get_cuda_device_count() > 0`
+7. โหลดโมเดลถอดเสียงภาษาไทยตัวใหม่ล่วงหน้า (~3 GB ครั้งเดียว) โดยตั้ง env `HF_HUB_DISABLE_XET=1` ก่อน แล้วรัน:
+   `python -c "import sys; sys.path.insert(0, r'<โฟลเดอร์โปรเจกต์>\server'); import local_media as lm; lm._load_whisper_model('s2p2/Pathumma-whisper-th-large-v3-ct2'); print('OK')"`
+   (รันเป็น background และรอจนขึ้น OK — ถ้าไฟล์ .incomplete ไม่โตขึ้นเกิน 3 นาที ให้หยุดแล้วรันใหม่)
+8. ตรวจ syntax: `node --check server\bridge.js`, `node --check cep-panel\app.js`, `python -m py_compile server\local_media.py`
+9. สตาร์ต `server\bridge.js` ใหม่ เช็ก `http://127.0.0.1:47821/health` ให้ตอบกลับปกติ
+10. สรุปผลให้ผม และบอกให้ปิด-เปิด Panel `Antigravity Agent Chat` ใน Premiere Pro ใหม่ 1 ครั้ง
+
+สิ่งที่มีในเวอร์ชันนี้ (ไว้ใช้สรุปให้ผมฟัง):
+- แถบเครื่องมือแบ่ง 4 แท็บ (ตัดต่อ / เสียง / ซับ-AI / โปรเจกต์) + ปุ่ม 🚀 ตัดหยาบ (Auto-Rough Cut: VAD → เอ่อ/อ่า → DeNoise → Crossfade → SRT)
+- ปุ่ม ✨ Crossfade รอยต่อเสียง (Constant Power 4 เฟรม)
+- ทำซับด้วย Pathumma Whisper Large-v3 ภาษาไทย (NECTEC) บน GPU + กรองเสียงพูดใน FFmpeg ก่อนถอด
+- 0-Token Router เพิ่มคำสั่ง: 9:16 / 16:9 / 1:1 / 4K / WxH, ซูม %, เต็มจอ, รีเซ็ตสเกล, เพิ่ม/ลดเสียง dB, ปิด/เปิดเสียง A1/A2, cross dissolve, ปัก marker ชื่อ+เวลา และสั่งต่อกันด้วย "แล้ว" หรือ "+"
+- โหมด ✨ อัตโนมัติ เลือก เร็ว/กลาง/ฉลาด ให้เองตามความยากของคำสั่ง
+- UI แชทสะอาดขึ้น (ซ่อนการอ่านไฟล์ .json ของ MCP) และแยก Token ใหม่ กับ cache

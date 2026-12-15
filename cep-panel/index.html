@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Agent Chat</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <span class="status-dot" id="statusDot" title="Checking bridge..."></span>
+        <div class="brand-text">
+          <span class="brand-title">Antigravity</span>
+          <span class="brand-sub" id="statusText">กำลังเชื่อมต่อ...</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <select class="mode-select" id="speedMode" title="เลือกโหมดความเร็ว/ความฉลาดของ AI">
+          <option value="auto" selected>✨ อัตโนมัติ</option>
+          <option value="fast">⚡ เร็ว</option>
+          <option value="balanced">⚖️ กลาง</option>
+          <option value="smart">🧠 ฉลาด</option>
+        </select>
+        <button class="icon-btn" id="oneShotToggle" title="1-Shot Mode: ไม่จำแชทเก่า ประหยัด Token สูงสุด" data-active="false">
+          <span class="btn-label">1x</span>
+        </button>
+        <button class="icon-btn" id="contextToggle" title="แนบข้อมูลโปรเจกต์/Playhead อัตโนมัติ" data-active="true">
+          <span class="btn-label">Ctx</span>
+        </button>
+        <button class="icon-btn" id="newChatBtn" title="เริ่มแชทใหม่ (ประหยัด Token)">
+          <span class="btn-label">+ ใหม่</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="context-bar" id="contextBar">
+      <span id="premiereContextText">Premiere Pro: กำลังตรวจสอบ...</span>
+      <div class="context-right">
+        <span class="token-badge" id="sessionTokenBadge" title="จำนวน Token สะสมในห้องแชทนี้">0 tok</span>
+        <button class="mini-refresh" id="refreshCtxBtn" title="รีเฟรชข้อมูลโปรเจกต์">↻</button>
+      </div>
+    </div>
+
+    <main class="messages" id="messages">
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">✦</div>
+        <h2>Antigravity Agent</h2>
+        <p>สั่งงานตัดต่อใน Premiere Pro ได้เลยจากตรงนี้</p>
+        <div class="quick-chips">
+          <button class="chip" data-prompt="ช่วยเช็กการเชื่อมต่อ Premiere Pro และสรุปข้อมูลโปรเจกต์ที่เปิดอยู่ตอนนี้ให้หน่อย">เช็กโปรเจกต์ปัจจุบัน</button>
+          <button class="chip" data-prompt="ช่วยดู Sequence ที่เปิดอยู่ตอนนี้ว่ามีกี่แทร็ก กี่คลิป และความยาวเท่าไหร่">ดูโครงสร้าง Timeline</button>
+          <button class="chip" data-prompt="ช่วยเช็กว่ามี Media ออฟไลน์หรือไฟล์ที่ไม่ได้ใช้งานในโปรเจกต์ไหม">เช็กไฟล์ Offline / ไม่ได้ใช้</button>
+          <button class="chip" data-prompt="ช่วยวางแผนจัด Bin ในโปรเจกต์นี้ให้เป็นระเบียบ (ยังไม่ต้องย้ายจริง ขอตรวจแผนก่อน)">วางแผนจัด Bin</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Auto-Rough Cut 1-Click Pipeline Drawer -->
+    <div class="pipeline-drawer" id="pipelineDrawer" hidden>
+      <div class="pipeline-header">
+        <span class="pipeline-title">🚀 Auto-Rough Cut <small>(0 Token • 1-Click)</small></span>
+        <button class="pipeline-close" id="pipelineCloseBtn" title="ปิด">✕</button>
+      </div>
+      <div class="pipeline-steps">
+        <label class="pipe-check"><input type="checkbox" id="pipeVad" checked /> 1. 🎯 ตัดเสียงแทรก/เงียบ (VAD)</label>
+        <label class="pipe-check"><input type="checkbox" id="pipeFillers" /> 2. 🗣️ ตัดเอ่อ/อ่า (Whisper GPU)</label>
+        <label class="pipe-check"><input type="checkbox" id="pipeDenoise" checked /> 3. 🧼 คลีนเสียง (DeNoise)</label>
+        <label class="pipe-check"><input type="checkbox" id="pipeCrossfade" checked /> 4. ✨ ใส่ Crossfade รอยต่อเสียง</label>
+        <label class="pipe-check"><input type="checkbox" id="pipeSrt" checked /> 5. 💬 ทำซับ SRT (Whisper GPU)</label>
+      </div>
+      <div class="pipeline-footer">
+        <span class="pipeline-note">รันต่อเนื่องบน Timeline ปัจจุบัน</span>
+        <button class="pipeline-run-btn" id="runPipelineBtn">▶ เริ่มรัน Pipeline</button>
+      </div>
+    </div>
+
+    <!-- Tabbed 0-Token Toolbar -->
+    <div class="toolbar-dock" id="toolbarDock">
+      <div class="tool-tabs">
+        <div class="tool-tab-group">
+          <button class="tool-tab active" data-tab="cut">✂️ ตัดต่อ</button>
+          <button class="tool-tab" data-tab="audio">🔊 เสียง</button>
+          <button class="tool-tab" data-tab="sub">💬 ซับ/AI</button>
+          <button class="tool-tab" data-tab="project">🗂️ โปรเจกต์</button>
+        </div>
+        <button class="pipeline-trigger-btn" id="pipelineToggleBtn" title="รันตัดหยาบครบชุดในคลิกเดียว (0 Token)">🚀 ตัดหยาบ</button>
+      </div>
+
+      <div class="instant-bar tool-pane active" data-pane="cut" title="คำสั่งตัดต่อบนเครื่อง (0 Token)">
+        <button class="instant-btn" data-action="localVadCut">🎯 ตัดเสียงแทรก</button>
+        <button class="instant-btn" data-action="localJumpcut">✂️ ตัดเงียบทิ้ง</button>
+        <button class="instant-btn" data-action="localFillers">🗣️ ตัดเอ่อ/อ่า</button>
+        <button class="instant-btn" data-action="quickPunchInZoom">🔍 ซูมสลับคัต</button>
+        <button class="instant-btn" data-action="quickAddMarker">📍 Marker</button>
+      </div>
+
+      <div class="instant-bar tool-pane" data-pane="audio" title="คำสั่งจัดการเสียงบนเครื่อง (0 Token)">
+        <button class="instant-btn" data-action="quickCleanAudioOnTimeline">🧼 คลีนเสียง</button>
+        <button class="instant-btn" data-action="quickAddAudioCrossfade">✨ Crossfade รอยต่อ</button>
+        <button class="instant-btn" data-action="localSilence">🔇 หาช่วงเงียบ</button>
+      </div>
+
+      <div class="instant-bar tool-pane" data-pane="sub" title="ซับไตเติลและคำสั่งช่วยคิด">
+        <button class="instant-btn" data-action="localSrt">💬 ทำซับ SRT</button>
+        <button class="instant-btn ai-btn" data-prompt="ช่วยดูโครงสร้าง Timeline และสรุปไอเดีย YouTube Chapters (พร้อมช่วงเวลา) ให้หน่อย">📑 แนะนำ Chapters</button>
+        <button class="instant-btn ai-btn" data-prompt="ช่วยเช็ก Timeline ปัจจุบันและแนะนำช่วงที่น่าตัดทำคลิปสั้น (Shorts/TikTok) ให้หน่อย">📱 แนะนำคลิปสั้น</button>
+      </div>
+
+      <div class="instant-bar tool-pane" data-pane="project" title="คำสั่งจัดการโปรเจกต์บนเครื่อง (0 Token)">
+        <button class="instant-btn" data-action="quickInspectTimeline">📊 Timeline</button>
+        <button class="instant-btn" data-action="quickAutoSortBins">🗂️ จัดไฟล์เข้า Bin</button>
+        <button class="instant-btn" data-action="quickCheckOfflineMedia">🔍 Offline</button>
+        <button class="instant-btn" data-action="quickSaveProject">💾 เซฟ</button>
+      </div>
+    </div>
+
+    <footer class="composer">
+      <div class="input-wrap">
+        <textarea
+          id="promptInput"
+          rows="1"
+          placeholder="สั่งงาน Premiere Pro... (เช่น ใส่ Marker, ตัดเงียบ, จัด Bin)"
+        ></textarea>
+        <button id="sendBtn" class="send-btn" title="ส่งข้อความ (Enter)">
+          <span id="sendBtnIcon">↑</span>
+        </button>
+      </div>
+      <div class="composer-hint">
+        <span>Enter ส่ง • Shift+Enter ขึ้นบรรทัดใหม่</span>
+        <span id="bridgeUrlHint">127.0.0.1:47821</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1166 @@
+// Fast ExtendScript helpers (<50ms, 0 AI tokens) for Antigravity Premiere Pro Panel.
+
+function getQuickPremiereContext() {
+    try {
+        var proj = app.project;
+        if (!proj) {
+            return JSON.stringify({ ok: false, error: "No project open" });
+        }
+        var seq = proj.activeSequence;
+        var info = {
+            ok: true,
+            projectName: proj.name || "",
+            projectPath: proj.path || "",
+            activeSequence: seq ? seq.name : null,
+            playheadSeconds: null,
+            videoTracks: 0,
+            audioTracks: 0,
+            videoClips: 0,
+            audioClips: 0,
+            selectedClips: []
+        };
+        if (seq) {
+            try {
+                var pos = seq.getPlayerPosition();
+                if (pos && typeof pos.seconds !== "undefined") {
+                    info.playheadSeconds = Math.round(pos.seconds * 100) / 100;
+                }
+            } catch (e) {}
+
+            try {
+                info.videoTracks = seq.videoTracks.numTracks;
+                for (var v = 0; v < seq.videoTracks.numTracks; v++) {
+                    var vt = seq.videoTracks[v];
+                    info.videoClips += vt.clips.numItems;
+                    for (var vc = 0; vc < vt.clips.numItems && info.selectedClips.length < 8; vc++) {
+                        var clip = vt.clips[vc];
+                        if (clip.isSelected()) {
+                            info.selectedClips.push("V" + (v + 1) + ":" + clip.name);
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            try {
+                info.audioTracks = seq.audioTracks.numTracks;
+                for (var a = 0; a < seq.audioTracks.numTracks; a++) {
+                    info.audioClips += seq.audioTracks[a].clips.numItems;
+                }
+            } catch (e) {}
+        }
+        return JSON.stringify(info);
+    } catch (err) {
+        return JSON.stringify({ ok: false, error: String(err) });
+    }
+}
+
+function quickInspectTimeline() {
+    try {
+        var proj = app.project;
+        if (!proj) return JSON.stringify({ ok: false, message: "ยังไม่ได้เปิดโปรเจกต์ใน Premiere Pro" });
+        var seq = proj.activeSequence;
+        if (!seq) {
+            return JSON.stringify({
+                ok: true,
+                message: "โปรเจกต์: " + proj.name + "\nยังไม่ได้เปิด Sequence (มีทั้งหมด " + proj.sequences.numSequences + " sequences)"
+            });
+        }
+
+        var vTracks = seq.videoTracks.numTracks;
+        var aTracks = seq.audioTracks.numTracks;
+        var vClips = 0, aClips = 0;
+        var selected = [];
+        for (var v = 0; v < vTracks; v++) {
+            var vt = seq.videoTracks[v];
+            vClips += vt.clips.numItems;
+            for (var vc = 0; vc < vt.clips.numItems && selected.length < 10; vc++) {
+                if (vt.clips[vc].isSelected()) selected.push("V" + (v + 1) + ": " + vt.clips[vc].name);
+            }
+        }
+        for (var a = 0; a < aTracks; a++) {
+            aClips += seq.audioTracks[a].clips.numItems;
+        }
+
+        var posSec = 0;
+        try { posSec = Math.round(seq.getPlayerPosition().seconds * 100) / 100; } catch (e) {}
+        var endSec = 0;
+        try { endSec = Math.round((Number(seq.end) / 254016000000) * 100) / 100; } catch (e) {}
+        var res = "";
+        try {
+            var s = seq.getSettings();
+            res = s.videoFrameWidth + "x" + s.videoFrameHeight;
+        } catch (e) {}
+
+        var lines = [
+            "**โปรเจกต์:** " + proj.name,
+            "**Sequence:** " + seq.name + (res ? " (" + res + ")" : ""),
+            "**ความยาว:** " + endSec + " วินาที • **Playhead:** " + posSec + " วินาที",
+            "**Video:** " + vTracks + " แทร็ก (" + vClips + " คลิป) • **Audio:** " + aTracks + " แทร็ก (" + aClips + " คลิป)",
+            "**คลิปที่เลือกอยู่:** " + (selected.length ? selected.join(", ") : "ไม่มี")
+        ];
+        return JSON.stringify({ ok: true, message: lines.join("\n") });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "อ่านข้อมูลไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickAddMarker() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อนใส่ Marker" });
+        }
+        var seq = proj.activeSequence;
+        var pos = seq.getPlayerPosition();
+        var sec = Math.round(pos.seconds * 100) / 100;
+        var marker = seq.markers.createMarker(pos.seconds);
+        marker.name = "Note @" + sec + "s";
+        marker.setColorByIndex(0);
+        return JSON.stringify({
+            ok: true,
+            message: "ใส่ Marker ที่ตำแหน่ง **" + sec + " วินาที** ใน Sequence `" + seq.name + "` เรียบร้อยแล้ว"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ใส่ Marker ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickCreateStandardBins() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.rootItem) {
+            return JSON.stringify({ ok: false, message: "ยังไม่ได้เปิดโปรเจกต์ใน Premiere Pro" });
+        }
+        var root = proj.rootItem;
+        var existing = {};
+        for (var i = 0; i < root.children.numItems; i++) {
+            var child = root.children[i];
+            if (child && child.type === ProjectItemType.BIN) {
+                existing[child.name] = true;
+            }
+        }
+        var targets = ["01_Footage", "02_Audio", "03_Graphics", "04_Sequences"];
+        var created = [];
+        var skipped = [];
+        for (var t = 0; t < targets.length; t++) {
+            if (existing[targets[t]]) {
+                skipped.push(targets[t]);
+            } else {
+                root.createBin(targets[t]);
+                created.push(targets[t]);
+            }
+        }
+        var msg = created.length
+            ? "สร้าง Bin ใหม่แล้ว: " + created.join(", ")
+            : "มี Bin มาตรฐานครบทุกอันอยู่แล้วครับ";
+        if (created.length && skipped.length) {
+            msg += "\n(มีอยู่แล้ว: " + skipped.join(", ") + ")";
+        }
+        return JSON.stringify({ ok: true, message: msg });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "สร้าง Bin ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickCheckOfflineMedia() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.rootItem) {
+            return JSON.stringify({ ok: false, message: "ยังไม่ได้เปิดโปรเจกต์ใน Premiere Pro" });
+        }
+        var offline = [];
+        var scanned = 0;
+        var MAX_SCAN = 600;
+
+        function walk(bin) {
+            if (!bin || !bin.children || scanned >= MAX_SCAN) return;
+            for (var i = 0; i < bin.children.numItems && scanned < MAX_SCAN; i++) {
+                var item = bin.children[i];
+                if (!item) continue;
+                scanned++;
+                if (item.type === ProjectItemType.BIN) {
+                    walk(item);
+                } else {
+                    try {
+                        if (item.isOffline && item.isOffline()) {
+                            offline.push(item.name);
+                        }
+                    } catch (e) {}
+                }
+            }
+        }
+        walk(proj.rootItem);
+
+        if (offline.length === 0) {
+            return JSON.stringify({
+                ok: true,
+                message: "ไม่พบไฟล์ Offline ครับ (ตรวจทั้งหมด " + scanned + " รายการ)"
+            });
+        }
+        var preview = offline.slice(0, 15).join("\n• ");
+        var more = offline.length > 15 ? "\n...และอีก " + (offline.length - 15) + " ไฟล์" : "";
+        return JSON.stringify({
+            ok: true,
+            message: "พบไฟล์ Offline **" + offline.length + " ไฟล์**:\n• " + preview + more
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ตรวจไฟล์ Offline ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickSaveProject() {
+    try {
+        var proj = app.project;
+        if (!proj) return JSON.stringify({ ok: false, message: "ยังไม่ได้เปิดโปรเจกต์" });
+        proj.save();
+        return JSON.stringify({ ok: true, message: "เซฟโปรเจกต์ `" + proj.name + "` เรียบร้อยแล้ว" });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "เซฟไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickJumpPlayhead(seconds) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var sec = Number(seconds);
+        if (isNaN(sec) || sec < 0) {
+            return JSON.stringify({ ok: false, message: "ตำแหน่งเวลาไม่ถูกต้อง" });
+        }
+        var ticks = String(Math.round(sec * 254016000000));
+        proj.activeSequence.setPlayerPosition(ticks);
+        return JSON.stringify({ ok: true, message: "ย้าย Playhead ไปที่ **" + sec + " วินาที** เรียบร้อยแล้ว" });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ย้าย Playhead ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickGetTargetClipMedia() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var seq = proj.activeSequence;
+        var chosen = null;
+        var chosenTrackType = "video";
+        var chosenTrackIndex = 0;
+
+        // 1. Prefer selected clip on Video or Audio tracks
+        for (var v = 0; v < seq.videoTracks.numTracks && !chosen; v++) {
+            var vt = seq.videoTracks[v];
+            for (var vc = 0; vc < vt.clips.numItems; vc++) {
+                if (vt.clips[vc].isSelected()) {
+                    chosen = vt.clips[vc];
+                    chosenTrackType = "video";
+                    chosenTrackIndex = v;
+                    break;
+                }
+            }
+        }
+        for (var a = 0; a < seq.audioTracks.numTracks && !chosen; a++) {
+            var at = seq.audioTracks[a];
+            for (var ac = 0; ac < at.clips.numItems; ac++) {
+                if (at.clips[ac].isSelected()) {
+                    chosen = at.clips[ac];
+                    chosenTrackType = "audio";
+                    chosenTrackIndex = a;
+                    break;
+                }
+            }
+        }
+        // 2. Fallback: first clip on V1 or A1
+        if (!chosen && seq.videoTracks.numTracks > 0 && seq.videoTracks[0].clips.numItems > 0) {
+            chosen = seq.videoTracks[0].clips[0];
+            chosenTrackType = "video";
+            chosenTrackIndex = 0;
+        }
+        if (!chosen && seq.audioTracks.numTracks > 0 && seq.audioTracks[0].clips.numItems > 0) {
+            chosen = seq.audioTracks[0].clips[0];
+            chosenTrackType = "audio";
+            chosenTrackIndex = 0;
+        }
+        if (!chosen || !chosen.projectItem) {
+            return JSON.stringify({ ok: false, message: "ไม่พบคลิปใน Sequence (ลองคลิกเลือกคลิปก่อน)" });
+        }
+        var mediaPath = chosen.projectItem.getMediaPath();
+        if (!mediaPath) {
+            return JSON.stringify({ ok: false, message: "คลิป `" + chosen.name + "` ไม่มีไฟล์สื่อต้นฉบับบนเครื่อง" });
+        }
+        return JSON.stringify({
+            ok: true,
+            clipName: chosen.name,
+            mediaPath: mediaPath,
+            trackType: chosenTrackType,
+            trackIndex: chosenTrackIndex,
+            timelineStartSec: chosen.start ? chosen.start.seconds : 0,
+            timelineEndSec: chosen.end ? chosen.end.seconds : 0,
+            sourceInSec: chosen.inPoint ? chosen.inPoint.seconds : 0
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "อ่านข้อมูลคลิปไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickGetTargetClipsMedia() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var seq = proj.activeSequence;
+        var results = [];
+        var scopeLabel = "คลิปที่เลือก";
+
+        function pushClip(clip, trackType, trackIndex) {
+            if (!clip || !clip.projectItem) return;
+            var mediaPath = "";
+            try { mediaPath = clip.projectItem.getMediaPath(); } catch (e) {}
+            if (!mediaPath) return;
+            results.push({
+                clipName: clip.name,
+                mediaPath: mediaPath,
+                trackType: trackType,
+                trackIndex: trackIndex,
+                timelineStartSec: clip.start ? clip.start.seconds : 0,
+                timelineEndSec: clip.end ? clip.end.seconds : 0,
+                sourceInSec: clip.inPoint ? clip.inPoint.seconds : 0
+            });
+        }
+
+        // 1. Collect all selected video clips first (avoid duplicating linked audio clips)
+        for (var v = 0; v < seq.videoTracks.numTracks; v++) {
+            var vt = seq.videoTracks[v];
+            for (var vc = 0; vc < vt.clips.numItems; vc++) {
+                if (vt.clips[vc].isSelected()) {
+                    pushClip(vt.clips[vc], "video", v);
+                }
+            }
+        }
+        // If no video clips selected, check selected audio clips
+        if (results.length === 0) {
+            for (var a = 0; a < seq.audioTracks.numTracks; a++) {
+                var at = seq.audioTracks[a];
+                for (var ac = 0; ac < at.clips.numItems; ac++) {
+                    if (at.clips[ac].isSelected()) {
+                        pushClip(at.clips[ac], "audio", a);
+                    }
+                }
+            }
+        }
+        // 2. If nothing selected at all, process ALL clips on V1 (or A1 if V1 is empty)
+        if (results.length === 0) {
+            scopeLabel = "ทั้ง Timeline (แทร็ก V1)";
+            if (seq.videoTracks.numTracks > 0) {
+                var v1 = seq.videoTracks[0];
+                for (var i = 0; i < v1.clips.numItems; i++) {
+                    pushClip(v1.clips[i], "video", 0);
+                }
+            }
+            if (results.length === 0 && seq.audioTracks.numTracks > 0) {
+                scopeLabel = "ทั้ง Timeline (แทร็ก A1)";
+                var a1 = seq.audioTracks[0];
+                for (var j = 0; j < a1.clips.numItems; j++) {
+                    pushClip(a1.clips[j], "audio", 0);
+                }
+            }
+        }
+
+        if (results.length === 0) {
+            return JSON.stringify({ ok: false, message: "ไม่พบคลิปที่มีไฟล์สื่อใน Sequence" });
+        }
+
+        // Sort right-to-left (descending timelineStartSec) so ripple deletes never shift earlier clips
+        results.sort(function(x, y) { return y.timelineStartSec - x.timelineStartSec; });
+
+        return JSON.stringify({
+            ok: true,
+            scopeLabel: scopeLabel,
+            clips: results
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "อ่านรายการคลิปไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickAddSilenceMarkers(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "ไม่พบ Sequence ที่เปิดอยู่" });
+        }
+        var data = JSON.parse(payloadJson);
+        var seq = proj.activeSequence;
+        var ranges = data.ranges || [];
+        var tStart = Number(data.timelineStartSec || 0);
+        var tEnd = Number(data.timelineEndSec || 999999);
+        var sIn = Number(data.sourceInSec || 0);
+        var added = 0;
+
+        for (var i = 0; i < ranges.length && added < 40; i++) {
+            var r = ranges[i];
+            var mappedStart = tStart + (Number(r.start) - sIn);
+            if (mappedStart < tStart || mappedStart > tEnd) continue;
+            var m = seq.markers.createMarker(mappedStart);
+            m.name = "Silence (" + r.duration + "s)";
+            m.setColorByIndex(2); // orange/yellow highlight
+            added++;
+        }
+        return JSON.stringify({ ok: true, added: added });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ใส่ Marker ช่วงเงียบไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickImportFile(filePath) {
+    try {
+        var proj = app.project;
+        if (!proj) return JSON.stringify({ ok: false, message: "ยังไม่ได้เปิดโปรเจกต์" });
+        var ok = proj.importFiles([filePath], true, proj.rootItem, false);
+        return JSON.stringify({ ok: Boolean(ok), message: ok ? "นำเข้าไฟล์เรียบร้อย" : "นำเข้าไฟล์ไม่สำเร็จ" });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "นำเข้าไฟล์ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickCleanAudioOnTimeline() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        app.enableQE();
+        var seq = proj.activeSequence;
+        var qeSeq = qe.project.getActiveSequence();
+        if (!qeSeq) {
+            return JSON.stringify({ ok: false, message: "ไม่สามารถเข้าถึง QE Sequence ได้" });
+        }
+
+        // Find built-in Premiere Pro audio denoise effect
+        var fxNames = ["DeNoise", "Adaptive Noise Reduction"];
+        var denoiseFx = null;
+        var usedFxName = "";
+        for (var n = 0; n < fxNames.length; n++) {
+            try {
+                var fx = qe.project.getAudioEffectByName(fxNames[n]);
+                if (fx && fx.name) {
+                    denoiseFx = fx;
+                    usedFxName = fx.name;
+                    break;
+                }
+            } catch (e) {}
+        }
+        if (!denoiseFx) {
+            return JSON.stringify({ ok: false, message: "ไม่พบเอฟเฟกต์ DeNoise ใน Premiere Pro" });
+        }
+
+        // Determine target audio clips: selected audio clips, or all clips on A1
+        var hasSelected = false;
+        for (var a = 0; a < seq.audioTracks.numTracks; a++) {
+            var at = seq.audioTracks[a];
+            for (var c = 0; c < at.clips.numItems; c++) {
+                if (at.clips[c].isSelected()) {
+                    hasSelected = true;
+                    break;
+                }
+            }
+            if (hasSelected) break;
+        }
+
+        var applied = 0;
+        var skipped = 0;
+        var scopeLabel = hasSelected ? "คลิปเสียงที่เลือก" : "แทร็ก A1 ทั้ง Timeline";
+
+        for (var ti = 0; ti < seq.audioTracks.numTracks; ti++) {
+            if (!hasSelected && ti !== 0) continue;
+            var domTrack = seq.audioTracks[ti];
+            try { if (domTrack.isLocked && domTrack.isLocked()) continue; } catch (e) {}
+            var qeTrack = qeSeq.getAudioTrackAt(ti);
+            if (!qeTrack) continue;
+
+            // Map QE track items (which include empty gaps) by start ticks
+            var qeClipMap = {};
+            for (var qi = 0; qi < qeTrack.numItems; qi++) {
+                var qItem = qeTrack.getItemAt(qi);
+                if (qItem && qItem.type === "Clip" && qItem.start) {
+                    qeClipMap[String(qItem.start.ticks)] = qItem;
+                }
+            }
+
+            for (var ci = 0; ci < domTrack.clips.numItems; ci++) {
+                var dClip = domTrack.clips[ci];
+                if (hasSelected && !dClip.isSelected()) continue;
+
+                // Skip if DeNoise is already applied to this clip
+                var alreadyHas = false;
+                if (dClip.components) {
+                    for (var compI = 0; compI < dClip.components.numItems; compI++) {
+                        var dn = String(dClip.components[compI].displayName || "");
+                        if (dn === usedFxName || dn.indexOf("DeNoise") !== -1) {
+                            alreadyHas = true;
+                            break;
+                        }
+                    }
+                }
+                if (alreadyHas) {
+                    skipped++;
+                    continue;
+                }
+
+                var matchedQe = qeClipMap[String(dClip.start.ticks)];
+                if (matchedQe) {
+                    try {
+                        matchedQe.addAudioEffect(denoiseFx);
+                        applied++;
+                    } catch (e) {}
+                }
+            }
+        }
+
+        return JSON.stringify({
+            ok: true,
+            message:
+                "ใส่เอฟเฟกต์ **" + usedFxName + "** ลงบน **Timeline ปัจจุบัน** (" + scopeLabel + ") เรียบร้อยแล้ว!\n" +
+                "• ใส่ใหม่: **" + applied + " คลิป**" + (skipped > 0 ? " • ข้ามที่มีอยู่แล้ว: " + skipped + " คลิป" : "") + "\n" +
+                "*(ไม่สร้างไฟล์ใหม่ • ปรับความแรงเพิ่มใน Effect Controls หรือกด Ctrl+Z ย้อนได้)*"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ใส่เอฟเฟกต์คลีนเสียงไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickAddAudioCrossfade() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        app.enableQE();
+        var seq = proj.activeSequence;
+        var qeSeq = qe.project.getActiveSequence();
+        if (!qeSeq) {
+            return JSON.stringify({ ok: false, message: "ไม่สามารถเข้าถึง QE Sequence ได้" });
+        }
+
+        var transNames = ["Constant Power", "Constant Gain", "Exponential Fade"];
+        var trans = null;
+        var usedName = "";
+        for (var n = 0; n < transNames.length; n++) {
+            try {
+                var t = qe.project.getAudioTransitionByName(transNames[n]);
+                if (t && t.name) {
+                    trans = t;
+                    usedName = t.name;
+                    break;
+                }
+            } catch (e) {}
+        }
+        if (!trans) {
+            return JSON.stringify({ ok: false, message: "ไม่พบ Audio Transition (Constant Power) ใน Premiere Pro" });
+        }
+
+        var hasSelected = false;
+        for (var a = 0; a < seq.audioTracks.numTracks; a++) {
+            var at = seq.audioTracks[a];
+            for (var c = 0; c < at.clips.numItems; c++) {
+                if (at.clips[c].isSelected()) {
+                    hasSelected = true;
+                    break;
+                }
+            }
+            if (hasSelected) break;
+        }
+
+        var applied = 0;
+        var scopeLabel = hasSelected ? "คลิปเสียงที่เลือก" : "แทร็ก A1 ทั้ง Timeline";
+        var TOLERANCE_TICKS = 254016000000 * 0.06; // 60ms adjacency tolerance
+
+        for (var ti = 0; ti < seq.audioTracks.numTracks; ti++) {
+            if (!hasSelected && ti !== 0) continue;
+            var domTrack = seq.audioTracks[ti];
+            try { if (domTrack.isLocked && domTrack.isLocked()) continue; } catch (e) {}
+            var qeTrack = qeSeq.getAudioTrackAt(ti);
+            if (!qeTrack) continue;
+
+            var qeClipMap = {};
+            for (var qi = 0; qi < qeTrack.numItems; qi++) {
+                var qItem = qeTrack.getItemAt(qi);
+                if (qItem && qItem.type === "Clip" && qItem.start) {
+                    qeClipMap[String(qItem.start.ticks)] = qItem;
+                }
+            }
+
+            var prevEndTicks = null;
+            for (var ci = 0; ci < domTrack.clips.numItems; ci++) {
+                var dClip = domTrack.clips[ci];
+                var currStart = Number(dClip.start.ticks);
+                var currEnd = Number(dClip.end.ticks);
+
+                var isAdjacent = prevEndTicks !== null && Math.abs(currStart - prevEndTicks) <= TOLERANCE_TICKS;
+                prevEndTicks = currEnd;
+
+                if (hasSelected && !dClip.isSelected()) continue;
+                if (!isAdjacent) continue;
+
+                var matchedQe = qeClipMap[String(dClip.start.ticks)];
+                if (matchedQe) {
+                    try {
+                        matchedQe.addTransition(trans, true, "00:00:00:04");
+                        applied++;
+                    } catch (e1) {
+                        try {
+                            matchedQe.addTransition(trans, true);
+                            applied++;
+                        } catch (e2) {}
+                    }
+                }
+            }
+        }
+
+        return JSON.stringify({
+            ok: true,
+            applied: applied,
+            message:
+                "ใส่ **" + usedName + "** (4 เฟรม) ตรงรอยต่อคลิปเสียง (" + scopeLabel + ") เรียบร้อยแล้ว!\n" +
+                "• ใส่ทั้งหมด: **" + applied + " รอยต่อ** *(ช่วยลดเสียงแป๊ะ/ป๊อปตรงจุดคัต • กด Ctrl+Z ย้อนได้)*"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ใส่ Audio Crossfade ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickSetSequenceResolution(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var data = JSON.parse(payloadJson);
+        var w = parseInt(data.width, 10);
+        var h = parseInt(data.height, 10);
+        if (!w || !h || w < 64 || h < 64) {
+            return JSON.stringify({ ok: false, message: "ขนาดความละเอียดไม่ถูกต้อง" });
+        }
+        var seq = proj.activeSequence;
+        var settings = seq.getSettings();
+        settings.videoFrameWidth = w;
+        settings.videoFrameHeight = h;
+        seq.setSettings(settings);
+        var label = data.label ? (" (" + data.label + ")") : "";
+        return JSON.stringify({
+            ok: true,
+            message: "เปลี่ยนขนาด Sequence **" + seq.name + "** เป็น **" + w + "×" + h + "**" + label + " เรียบร้อยแล้ว!"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "เปลี่ยนความละเอียดไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickSetClipScale(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var data = JSON.parse(payloadJson);
+        var mode = data.mode || "percent"; // "percent" or "fill"
+        var scaleVal = Number(data.scale || 100);
+        var seq = proj.activeSequence;
+
+        var hasSelected = false;
+        for (var v = 0; v < seq.videoTracks.numTracks; v++) {
+            var vt = seq.videoTracks[v];
+            for (var c = 0; c < vt.clips.numItems; c++) {
+                if (vt.clips[c].isSelected()) {
+                    hasSelected = true;
+                    break;
+                }
+            }
+            if (hasSelected) break;
+        }
+
+        // If mode === "fill", calculate approximate fill scale for 16:9 clip in 9:16 (178%) or reset to 100%
+        if (mode === "fill") {
+            var st = seq.getSettings();
+            if (st.videoFrameHeight > st.videoFrameWidth) {
+                scaleVal = 178; // 16:9 footage filling 9:16 vertical frame
+            } else {
+                scaleVal = 100;
+            }
+        }
+
+        var updated = 0;
+        var scopeLabel = hasSelected ? "คลิปที่เลือก" : "แทร็ก V1 ทั้งหมด";
+        for (var ti = 0; ti < seq.videoTracks.numTracks; ti++) {
+            if (!hasSelected && ti !== 0) continue;
+            var track = seq.videoTracks[ti];
+            for (var ci = 0; ci < track.clips.numItems; ci++) {
+                var clip = track.clips[ci];
+                if (hasSelected && !clip.isSelected()) continue;
+                if (!clip.components) continue;
+                for (var compI = 0; compI < clip.components.numItems; compI++) {
+                    var comp = clip.components[compI];
+                    if (String(comp.displayName) === "Motion" && comp.properties) {
+                        for (var p = 0; p < comp.properties.numItems; p++) {
+                            var prop = comp.properties[p];
+                            if (String(prop.displayName) === "Scale") {
+                                prop.setValue(scaleVal, true);
+                                updated++;
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        return JSON.stringify({
+            ok: true,
+            message: "ปรับ **Scale = " + scaleVal + "%** ให้" + scopeLabel + " (**" + updated + " คลิป**) เรียบร้อยแล้ว!"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ปรับสเกลไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickAdjustAudioVolumeDb(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var data = JSON.parse(payloadJson);
+        var deltaDb = Number(data.deltaDb || 0);
+        var factor = Math.pow(10, deltaDb / 20);
+        var seq = proj.activeSequence;
+
+        var hasSelected = false;
+        for (var a = 0; a < seq.audioTracks.numTracks; a++) {
+            var at = seq.audioTracks[a];
+            for (var c = 0; c < at.clips.numItems; c++) {
+                if (at.clips[c].isSelected()) {
+                    hasSelected = true;
+                    break;
+                }
+            }
+            if (hasSelected) break;
+        }
+
+        var updated = 0;
+        var scopeLabel = hasSelected ? "คลิปเสียงที่เลือก" : "แทร็ก A1 ทั้งหมด";
+        for (var ti = 0; ti < seq.audioTracks.numTracks; ti++) {
+            if (!hasSelected && ti !== 0) continue;
+            var track = seq.audioTracks[ti];
+            for (var ci = 0; ci < track.clips.numItems; ci++) {
+                var clip = track.clips[ci];
+                if (hasSelected && !clip.isSelected()) continue;
+                if (!clip.components) continue;
+                for (var compI = 0; compI < clip.components.numItems; compI++) {
+                    var comp = clip.components[compI];
+                    if (String(comp.displayName) === "Volume" && comp.properties) {
+                        for (var p = 0; p < comp.properties.numItems; p++) {
+                            var prop = comp.properties[p];
+                            if (String(prop.displayName) === "Level") {
+                                var cur = Number(prop.getValue());
+                                if (cur <= 0.00001) cur = 0.17782794; // 0 dB reference
+                                var nextVal = Math.max(0.0, Math.min(1.0, cur * factor));
+                                prop.setValue(nextVal, true);
+                                updated++;
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        var sign = deltaDb > 0 ? "+" : "";
+        return JSON.stringify({
+            ok: true,
+            message: "ปรับระดับเสียง **" + sign + deltaDb + " dB** ให้" + scopeLabel + " (**" + updated + " คลิป**) เรียบร้อยแล้ว!"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ปรับระดับเสียงไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickMuteAudioTrack(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var data = JSON.parse(payloadJson);
+        var trackNum = parseInt(data.trackNum, 10) || 1;
+        var mute = Boolean(data.mute);
+        var seq = proj.activeSequence;
+        var idx = trackNum - 1;
+        if (idx < 0 || idx >= seq.audioTracks.numTracks) {
+            return JSON.stringify({ ok: false, message: "ไม่พบแทร็ก A" + trackNum + " (มีทั้งหมด " + seq.audioTracks.numTracks + " แทร็ก)" });
+        }
+        seq.audioTracks[idx].setMute(mute ? 1 : 0);
+        return JSON.stringify({
+            ok: true,
+            message: (mute ? "🔇 ปิดเสียง" : "🔊 เปิดเสียง") + " แทร็ก **A" + trackNum + "** เรียบร้อยแล้ว!"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ตั้งค่าปิด/เปิดเสียงแทร็กไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickAddCrossDissolve() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        app.enableQE();
+        var seq = proj.activeSequence;
+        var qeSeq = qe.project.getActiveSequence();
+        var trans = qe.project.getVideoTransitionByName("Cross Dissolve");
+        if (!trans || !trans.name) {
+            return JSON.stringify({ ok: false, message: "ไม่พบเอฟเฟกต์ Cross Dissolve" });
+        }
+
+        var hasSelected = false;
+        for (var v = 0; v < seq.videoTracks.numTracks; v++) {
+            var vt = seq.videoTracks[v];
+            for (var c = 0; c < vt.clips.numItems; c++) {
+                if (vt.clips[c].isSelected()) {
+                    hasSelected = true;
+                    break;
+                }
+            }
+            if (hasSelected) break;
+        }
+
+        var applied = 0;
+        var scopeLabel = hasSelected ? "คลิปที่เลือก" : "แทร็ก V1 ทั้ง Timeline";
+        var TOLERANCE_TICKS = 254016000000 * 0.06;
+
+        for (var ti = 0; ti < seq.videoTracks.numTracks; ti++) {
+            if (!hasSelected && ti !== 0) continue;
+            var domTrack = seq.videoTracks[ti];
+            var qeTrack = qeSeq.getVideoTrackAt(ti);
+            if (!qeTrack) continue;
+
+            var qeClipMap = {};
+            for (var qi = 0; qi < qeTrack.numItems; qi++) {
+                var qItem = qeTrack.getItemAt(qi);
+                if (qItem && qItem.type === "Clip" && qItem.start) {
+                    qeClipMap[String(qItem.start.ticks)] = qItem;
+                }
+            }
+
+            var prevEndTicks = null;
+            for (var ci = 0; ci < domTrack.clips.numItems; ci++) {
+                var dClip = domTrack.clips[ci];
+                var currStart = Number(dClip.start.ticks);
+                var currEnd = Number(dClip.end.ticks);
+                var isAdjacent = prevEndTicks !== null && Math.abs(currStart - prevEndTicks) <= TOLERANCE_TICKS;
+                prevEndTicks = currEnd;
+
+                if (hasSelected && !dClip.isSelected()) continue;
+                if (!isAdjacent) continue;
+
+                var matchedQe = qeClipMap[String(dClip.start.ticks)];
+                if (matchedQe) {
+                    try {
+                        matchedQe.addTransition(trans, true, "00:00:00:12");
+                        applied++;
+                    } catch (e1) {
+                        try {
+                            matchedQe.addTransition(trans, true);
+                            applied++;
+                        } catch (e2) {}
+                    }
+                }
+            }
+        }
+
+        return JSON.stringify({
+            ok: true,
+            message: "ใส่ **Cross Dissolve** (12 เฟรม) ตรงรอยต่อ" + scopeLabel + " รวม **" + applied + " จุด** เรียบร้อยแล้ว!"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ใส่ Cross Dissolve ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickAddNamedMarker(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var data = JSON.parse(payloadJson);
+        var seq = proj.activeSequence;
+        var posSec = (data.timeSec !== null && data.timeSec !== undefined)
+            ? Number(data.timeSec)
+            : Number(seq.getPlayerPosition().seconds);
+        var name = String(data.name || "Marker");
+        var marker = seq.markers.createMarker(posSec);
+        marker.name = name;
+        if (data.colorIndex !== undefined && data.colorIndex !== null) {
+            try { marker.setColorByIndex(parseInt(data.colorIndex, 10)); } catch (e) {}
+        }
+        return JSON.stringify({
+            ok: true,
+            message: "ปัก Marker **\"" + name + "\"** ที่ **" + posSec.toFixed(1) + "s** เรียบร้อยแล้ว!"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ปัก Marker ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickRippleCutSilenceOnTimeline(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        app.enableQE();
+        var seq = proj.activeSequence;
+        var qeSeq = qe.project.getActiveSequence();
+        if (!qeSeq) {
+            return JSON.stringify({ ok: false, message: "ไม่สามารถเข้าถึง QE Active Sequence ได้" });
+        }
+
+        var data = JSON.parse(payloadJson);
+        var rawRanges = data.ranges || [];
+        var tStart = Number(data.timelineStartSec || 0);
+        var tEnd = Number(data.timelineEndSec || 0);
+        var sIn = Number(data.sourceInSec || 0);
+        var pad = Number(data.padSec !== undefined ? data.padSec : 0.10);
+        var minCut = Number(data.minCutSec !== undefined ? data.minCutSec : 0.25);
+        var trackType = data.trackType || "video";
+        var trackIdx = Number(data.trackIndex || 0);
+
+        // Build clamped timeline silence cuts
+        var cuts = [];
+        for (var i = 0; i < rawRanges.length; i++) {
+            var r = rawRanges[i];
+            var cs = tStart + (Number(r.start) - sIn) + pad;
+            var ce = tStart + (Number(r.end) - sIn) - pad;
+            if (cs < tStart + 0.04) cs = tStart + 0.04;
+            if (ce > tEnd - 0.04) ce = tEnd - 0.04;
+            if (ce - cs >= minCut) {
+                cuts.push({ start: cs, end: ce, dur: ce - cs });
+            }
+        }
+        if (cuts.length === 0) {
+            return JSON.stringify({ ok: true, removedCount: 0, savedSec: 0, message: "ไม่พบช่วงเงียบที่ตัดได้ภายในช่วงคลิปนี้ครับ" });
+        }
+
+        // Sort descending (right-to-left) so earlier timestamps never shift during ripple delete
+        cuts.sort(function(a, b) { return b.start - a.start; });
+
+        var settings = seq.getSettings();
+        var frameRate = settings.videoFrameRate;
+        var displayFormat = settings.videoDisplayFormat;
+        var TICKS_PER_SEC = 254016000000;
+
+        function secToTimecode(sec) {
+            var tm = new Time();
+            tm.ticks = String(Math.round(sec * TICKS_PER_SEC));
+            return tm.getFormatted(frameRate, displayFormat);
+        }
+
+        // Razor & Ripple-Delete each silent segment from right to left on BOTH video & matching audio track
+        var removed = 0;
+        var savedSec = 0;
+        var primaryTrack = (trackType === "audio") ? seq.audioTracks[trackIdx] : seq.videoTracks[trackIdx];
+        var companionAudioTrack = (trackType === "video" && trackIdx < seq.audioTracks.numTracks) ? seq.audioTracks[trackIdx] : null;
+        if (!primaryTrack) {
+            return JSON.stringify({ ok: false, message: "ไม่พบแทร็กเป้าหมายบน Timeline" });
+        }
+
+        function removeSilentSliceOnTrack(track, mid, expectedDur) {
+            if (!track) return 0;
+            try { if (track.isLocked && track.isLocked()) return 0; } catch (e) {}
+            for (var ci = track.clips.numItems - 1; ci >= 0; ci--) {
+                var clip = track.clips[ci];
+                var clStart = clip.start.seconds;
+                var clEnd = clip.end.seconds;
+                if (mid >= clStart && mid <= clEnd) {
+                    var clDur = clEnd - clStart;
+                    if (clDur <= expectedDur + 0.35) {
+                        clip.remove(true, true);
+                        return clDur;
+                    }
+                    break;
+                }
+            }
+            return 0;
+        }
+
+        for (var k = 0; k < cuts.length; k++) {
+            var c = cuts[k];
+            var tcEnd = secToTimecode(c.end);
+            var tcStart = secToTimecode(c.start);
+
+            // Cut on active sequence (respects locked tracks)
+            qeSeq.razor(tcEnd);
+            qeSeq.razor(tcStart);
+
+            // Ripple-delete the silent slice on primary track AND its paired audio track (e.g. V1 + A1)
+            var mid = (c.start + c.end) / 2.0;
+            var dPrimary = removeSilentSliceOnTrack(primaryTrack, mid, c.dur);
+            var dAudio = 0;
+            if (companionAudioTrack) {
+                dAudio = removeSilentSliceOnTrack(companionAudioTrack, mid, c.dur);
+            }
+            if (dPrimary > 0 || dAudio > 0) {
+                removed++;
+                savedSec += (dPrimary > 0 ? dPrimary : dAudio);
+            }
+        }
+
+        return JSON.stringify({
+            ok: true,
+            removedCount: removed,
+            savedSec: Math.round(savedSec * 100) / 100
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ตัดเงียบบน Timeline ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickPunchInZoom() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var seq = proj.activeSequence;
+        var targets = [];
+
+        // Prefer selected video clips; fallback to all clips on V1
+        for (var v = 0; v < seq.videoTracks.numTracks; v++) {
+            var vt = seq.videoTracks[v];
+            for (var c = 0; c < vt.clips.numItems; c++) {
+                if (vt.clips[c].isSelected()) targets.push(vt.clips[c]);
+            }
+        }
+        var scopeLabel = "คลิปที่เลือก";
+        if (targets.length === 0 && seq.videoTracks.numTracks > 0) {
+            var v1 = seq.videoTracks[0];
+            for (var i = 0; i < v1.clips.numItems; i++) {
+                targets.push(v1.clips[i]);
+            }
+            scopeLabel = "แทร็ก V1 ทั้งหมด";
+        }
+        if (targets.length === 0) {
+            return JSON.stringify({ ok: false, message: "ไม่พบคลิปวิดีโอใน Sequence" });
+        }
+
+        var updated = 0;
+        for (var idx = 0; idx < targets.length; idx++) {
+            var clip = targets[idx];
+            var targetScale = (idx % 2 === 1) ? 112 : 100;
+            if (!clip.components) continue;
+            for (var compIdx = 0; compIdx < clip.components.numItems; compIdx++) {
+                var comp = clip.components[compIdx];
+                if (comp && (comp.displayName === "Motion" || comp.matchName === "AE.ADBE Motion")) {
+                    for (var pIdx = 0; pIdx < comp.properties.numItems; pIdx++) {
+                        var prop = comp.properties[pIdx];
+                        if (prop && prop.displayName === "Scale") {
+                            prop.setValue(targetScale, true);
+                            updated++;
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+        return JSON.stringify({
+            ok: true,
+            message: "ใส่ **Punch-in Zoom (100% ↔ 112%)** ให้" + scopeLabel + " เรียบร้อยแล้ว (**" + updated + " คลิป**)\n*(กด Ctrl+Z ย้อนกลับได้ทันที)*"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ใส่ Punch-in Zoom ไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickAutoSortBins() {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.rootItem) {
+            return JSON.stringify({ ok: false, message: "ยังไม่ได้เปิดโปรเจกต์ใน Premiere Pro" });
+        }
+        var root = proj.rootItem;
+        var binNames = ["01_Footage", "02_Audio", "03_Graphics", "04_Sequences"];
+        var bins = {};
+
+        for (var i = 0; i < root.children.numItems; i++) {
+            var ch = root.children[i];
+            if (ch && ch.type === ProjectItemType.BIN) {
+                bins[ch.name] = ch;
+            }
+        }
+        for (var b = 0; b < binNames.length; b++) {
+            if (!bins[binNames[b]]) {
+                bins[binNames[b]] = root.createBin(binNames[b]);
+            }
+        }
+
+        // Snapshot top-level non-bin items first
+        var loose = [];
+        for (var k = 0; k < root.children.numItems; k++) {
+            var item = root.children[k];
+            if (item && item.type !== ProjectItemType.BIN) {
+                loose.push(item);
+            }
+        }
+
+        var counts = { footage: 0, audio: 0, graphics: 0, sequences: 0 };
+        var audioRe = /\.(wav|mp3|aac|m4a|flac|ogg|aif|aiff)$/i;
+        var gfxRe = /\.(png|jpg|jpeg|webp|gif|psd|ai|svg|bmp|tif|tiff|srt|vtt|mogrt)$/i;
+        var vidRe = /\.(mp4|mov|mxf|avi|mkv|mts|m2ts|r3d|braw|webm|wmv|flv|mpg|mpeg)$/i;
+
+        for (var m = 0; m < loose.length; m++) {
+            var it = loose[m];
+            var name = String(it.name || "");
+            var mPath = "";
+            try { mPath = String(it.getMediaPath() || ""); } catch (e) {}
+            var checkStr = mPath || name;
+
+            try {
+                if (it.isSequence && it.isSequence()) {
+                    it.moveBin(bins["04_Sequences"]);
+                    counts.sequences++;
+                } else if (audioRe.test(checkStr)) {
+                    it.moveBin(bins["02_Audio"]);
+                    counts.audio++;
+                } else if (gfxRe.test(checkStr)) {
+                    it.moveBin(bins["03_Graphics"]);
+                    counts.graphics++;
+                } else if (vidRe.test(checkStr)) {
+                    it.moveBin(bins["01_Footage"]);
+                    counts.footage++;
+                }
+            } catch (e) {}
+        }
+
+        var total = counts.footage + counts.audio + counts.graphics + counts.sequences;
+        if (total === 0) {
+            return JSON.stringify({ ok: true, message: "ไฟล์หน้า Root ถูกจัดระเบียบเรียบร้อยอยู่แล้วครับ (ไม่มีไฟล์ค้างที่ต้องย้าย)" });
+        }
+        return JSON.stringify({
+            ok: true,
+            message:
+                "จัดไฟล์เข้า Bin อัตโนมัติแล้ว **" + total + " รายการ**:\n" +
+                "• `01_Footage`: " + counts.footage + "\n" +
+                "• `02_Audio`: " + counts.audio + "\n" +
+                "• `03_Graphics`: " + counts.graphics + "\n" +
+                "• `04_Sequences`: " + counts.sequences
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "จัดไฟล์เข้า Bin ไม่สำเร็จ: " + String(err) });
+    }
+}
