@@ -132,7 +132,7 @@
     const finalTitle = `${prefix} ${title || (errorText ? errorText.slice(0, 60) : "ฟีดแบกจากผู้ใช้งาน")}`.trim();
 
     const envLines = [
-      `- **App:** Antigravity Agent Chat (Premiere Pro CEP)`,
+      `- **App:** Antigravity Agent Chat v2.0.0 (Premiere Pro CEP)`,
       `- **Premiere Context:** ${premiereContextText ? premiereContextText.textContent : "unknown"}`,
       `- **Platform:** ${navigator.platform || "Windows"}`,
     ];

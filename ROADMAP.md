@@ -1,5 +1,13 @@
 # Roadmap — Antigravity Agent Chat (Premiere Pro)
 
+## 🏷️ ประวัติเวอร์ชัน (Version History)
+- **v1.0.0** — ตั้งค่าเริ่มต้น: CEP Panel ใน Premiere Pro + Persistent ACP Bridge Server เชื่อม 453 MCP Tools
+- **v1.1.0** — ชุดเครื่องมือ Local 0-Token: ตัดเงียบ FFmpeg, ตัดเสียงแทรก Silero VAD, ตัดเอ่อ/อ่า Whisper GPU, คลีนเสียง DeNoise, ซูมสลับคัต, จัดไฟล์เข้า Bin
+- **v1.2.0** — Sprint 1 UX & ประหยัด Token: แถบแท็บ 4 หมวด, Auto-Rough Cut 1-Click, Audio Crossfade รอยต่อ, 0-Token Command Router + ต่อคำสั่งต่อเนื่อง, โหมด `✨ อัตโนมัติ`
+- **v2.0.0 (เวอร์ชันปัจจุบัน)** — ยกเครื่อง **Toolkit-First UI** (การ์ด 2 คอลัมน์ + สลับโหมด AI Chat / Auto-Detect ฟรี-Pro), Real-time Loading Timer & Progress, แบ่งพาร์ท/แบ่งตอน, Project Presets & Reference Memory, ตรวจคำผิด `.srt` 2 ชั้น, ค้นคำพูดเด้ง Playhead, Beat Markers, จับเทคพูดซ้ำ, Auto-Backup & ย้อนกลับก่อนตัด 1-Click, และแจ้งบั๊ก 1-Click เข้า GitHub Issues
+
+---
+
 ## 📌 โน้ตพิเศษ (พักไว้ก่อน — Known Limitation)
 - **⚠️ ซับภาษาไทย (Local Whisper ASR) ยังไม่เวิร์คในงานจริง**
   - ทดสอบแล้วทั้ง OpenAI Whisper (`small` / `medium` / `large-v3-turbo`) และ NECTEC `s2p2/Pathumma-whisper-th-large-v3-ct2` + FFmpeg voice pre-clean — ความแม่นยำภาษาไทยยังไม่ผ่านมาตรฐานงานตัดต่อจริง (ตั้งแต่โปรเจกต์พัทยา วันที่ 2 จนถึงไฟล์ติวล่าสุด)
