@@ -755,6 +755,7 @@ const server = http.createServer(async (req, res) => {
       const result = await runLocalMedia([
         "clean_audio",
         String(body.mediaPath || ""),
+        String(body.strength || "medium"),
       ]);
       sendJson(res, 200, result);
     } catch (e) {

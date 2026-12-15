@@ -489,8 +489,8 @@ def run_filler_detect(media_path: str, language: str = "th", model_size: str = "
     filler_exact = set(filler_list)
     filler_re = re.compile(r"^(?:เอ่อ+|อ่า+|อ้า+|อืม+|อือ+|เออ+|um+|uh+|erm+|hmm+)$", re.IGNORECASE)
 
-    emit_progress(8, f"กำลังถอดรหัสเสียงและโหลดโมเดล ({model_size})...")
-    audio = _decode_audio_16k_f32(str(media_path))
+    emit_progress(8, f"กำลังถอดรหัสและคลีนเสียงเบื้องต้น ({model_size})...")
+    audio = _decode_audio_16k_f32(str(media_path), speech_clean=True)
     audio_dur = max(1.0, len(audio) / 16000.0)
     emit_progress(18, f"กำลังโหลดโมเดล {model_size} บน GPU...")
     pipe, batch_sz = _load_whisper_pipeline(model_size)
@@ -619,38 +619,85 @@ def run_vad_nonspeech(media_path: str, threshold: float = 0.5, min_silence_ms: i
     }
 
 
-def run_clean_audio(media_path: str):
+def run_clean_audio(media_path: str, strength: str = "medium"):
     if not media_path or not os.path.exists(media_path):
         return {"ok": False, "error": f"ไม่พบไฟล์สื่อ: {media_path}"}
 
     src = Path(media_path)
-    out_wav = src.with_name(f"{src.stem}_clean.wav")
+    st = str(strength or "medium").lower().strip()
+    if st not in ("light", "medium", "heavy"):
+        st = "medium"
+
+    out_wav = src.with_name(f"{src.stem}_Studio_Clean.wav")
     if out_wav.exists():
-        out_wav = src.with_name(f"{src.stem}_clean_new.wav")
+        # Reuse or overwrite cleanly so repeated runs don't clutter disk with endless copies
+        try:
+            out_wav.unlink()
+        except Exception:
+            out_wav = src.with_name(f"{src.stem}_Studio_Clean_{st}.wav")
+
+    filter_map = {
+        "light": "highpass=f=80,adeclick,afftdn=nr=10:nf=-28:tn=1,loudnorm=I=-16:TP=-1.5:LRA=11",
+        "medium": "highpass=f=85,adeclick,afftdn=nr=18:nf=-25:tn=1,speechnorm=e=4:r=0.0005:l=1,loudnorm=I=-16:TP=-1.5:LRA=11",
+        "heavy": "highpass=f=95,adeclick,afftdn=nr=26:nf=-22:tn=1,speechnorm=e=6:r=0.0005:l=1,loudnorm=I=-16:TP=-1.5:LRA=11",
+    }
+    af_chain = filter_map[st]
+
+    probe = _probe_media_info(str(src))
+    total_dur = max(1.0, float(probe.get("duration") or 1.0))
 
     cmd = [
         "ffmpeg",
         "-hide_banner",
+        "-loglevel", "error",
         "-y",
         "-vn",
         "-i", str(src),
-        "-af", "highpass=f=80,lowpass=f=12000,afftdn=nf=-25,dynaudnorm=f=150:g=15:p=0.9",
+        "-af", af_chain,
         "-ar", "48000",
         "-ac", "2",
         "-c:a", "pcm_s16le",
+        "-progress", "pipe:1",
         str(out_wav),
     ]
-    emit_progress(25, "กำลังล้างเสียงรบกวนด้วย FFmpeg...")
-    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    emit_progress(5, f"กำลังล้างเสียงระดับ Studio ({st})...")
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    last_pct = 5
+    try:
+        if proc.stdout:
+            for line in proc.stdout:
+                line = line.strip()
+                if line.startswith("out_time_us="):
+                    try:
+                        us = int(line.split("=", 1)[1])
+                        cur_sec = us / 1_000_000.0
+                        pct = min(96, 5 + int(91 * min(1.0, cur_sec / total_dur)))
+                        if pct >= last_pct + 2:
+                            last_pct = pct
+                            emit_progress(pct, f"กำลังล้างเสียง Studio ({st})... {int(cur_sec)}/{int(total_dur)} วิ")
+                    except Exception:
+                        pass
+    finally:
+        if proc.stdout:
+            proc.stdout.close()
+        err_text = proc.stderr.read() if proc.stderr else ""
+        if proc.stderr:
+            proc.stderr.close()
+        proc.wait()
+
     if proc.returncode != 0 or not out_wav.exists():
-        err_tail = (proc.stderr or "").strip().splitlines()[-3:]
+        err_tail = (err_text or "").strip().splitlines()[-3:]
         return {"ok": False, "error": "FFmpeg ล้างเสียงไม่สำเร็จ: " + " | ".join(err_tail)}
 
-    emit_progress(100, "คลีนเสียงเสร็จสิ้น")
+    size_mb = round(out_wav.stat().st_size / (1024 * 1024), 1)
+    emit_progress(100, "ล้างเสียง Studio เสร็จสิ้น")
     return {
         "ok": True,
         "cleanPath": str(out_wav),
         "filename": out_wav.name,
+        "strength": st,
+        "sizeMb": size_mb,
+        "durationSec": round(total_dur, 2),
     }
 
 
@@ -823,22 +870,62 @@ def run_beat_detect(media_path: str, sensitivity: float = 1.35, min_gap_sec: flo
 
 
 def _compute_peak_bins_100ms(media_path: str):
-    """Decode audio once via FFmpeg and compute peak dB per 0.10s bin (vectorized NumPy)."""
-    audio = _decode_audio_16k_f32(str(media_path), speech_clean=False)
-    if audio is None or len(audio) == 0:
+    """Stream-decode audio at full 48kHz Stereo (L/R max peak) via FFmpeg and compute peak dB per 0.10s bin.
+    Uses chunked streaming (~3.7 MB RAM per chunk) so even 2-hour 4K files stay fast and low-memory,
+    matching Premiere Pro's Stereo Audio Meter without mono-downmix or 16kHz peak loss.
+    """
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-loglevel", "error",
+        "-vn",
+        "-i", str(media_path),
+        "-ar", "48000",
+        "-ac", "2",
+        "-f", "f32le",
+        "-",
+    ]
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    samples_per_bin = 4800 * 2  # 0.10s @ 48kHz stereo
+    bytes_per_bin = samples_per_bin * 4  # float32
+    read_chunk = bytes_per_bin * 100  # 10s chunks (~3.84 MB)
+
+    peak_chunks = []
+    rem = b""
+    try:
+        while True:
+            raw = proc.stdout.read(read_chunk)
+            if not raw:
+                break
+            buf = rem + raw
+            n_full = len(buf) // bytes_per_bin
+            if n_full > 0:
+                take = n_full * bytes_per_bin
+                arr = np.frombuffer(buf[:take], dtype=np.float32).reshape(n_full, samples_per_bin)
+                peak_chunks.append(np.max(np.abs(arr), axis=1))
+                rem = buf[take:]
+            else:
+                rem = buf
+        # Tail samples (< 0.10s)
+        usable = (len(rem) // 4) * 4
+        if usable >= 8:
+            tail = np.frombuffer(rem[:usable], dtype=np.float32)
+            peak_chunks.append(np.array([float(np.max(np.abs(tail)))], dtype=np.float32))
+    finally:
+        if proc.stdout:
+            proc.stdout.close()
+        err_bytes = proc.stderr.read() if proc.stderr else b""
+        if proc.stderr:
+            proc.stderr.close()
+        proc.wait()
+
+    if not peak_chunks:
+        if proc.returncode != 0:
+            err = err_bytes.decode("utf-8", errors="replace").strip()
+            raise RuntimeError(f"FFmpeg stereo peak decode failed: {err}")
         return None
-    bin_sz = 1600  # 0.10s at 16 kHz
-    n_bins = len(audio) // bin_sz
-    if n_bins <= 0:
-        pk = float(np.max(np.abs(audio)))
-        db = float(20.0 * math.log10(max(pk, 1e-6)))
-        return np.array([db], dtype=np.float32)
-    trimmed = audio[: n_bins * bin_sz].reshape(n_bins, bin_sz)
-    peaks = np.max(np.abs(trimmed), axis=1)
-    # Include tail samples if significant
-    if len(audio) > n_bins * bin_sz:
-        tail_pk = float(np.max(np.abs(audio[n_bins * bin_sz :])))
-        peaks = np.append(peaks, tail_pk)
+
+    peaks = np.concatenate(peak_chunks)
     bin_db = (20.0 * np.log10(np.maximum(peaks, 1e-6))).astype(np.float32)
     return bin_db
 
@@ -947,8 +1034,10 @@ def run_audio_peak_check(spec_json_path: str):
             max_drop_db = drop_this
 
         # Decide: Keyframe Ducking (sporadic spikes) vs Whole-Clip Volume (mostly over ceiling or tiny clip)
+        # Apply -0.5 dB safety headroom so brief transient peaks on keyframe ramps don't cross target_db
+        aim_db = target_db - 0.5
         if over_ratio >= 0.65 or clip_dur <= 1.2 or len(merged) == 0 or len(merged) > 120:
-            new_vol = round(cur_vol + (target_db - eff_max), 2)
+            new_vol = round(cur_vol + (aim_db - eff_max), 2)
             whole_clip_count += 1
             plans.append({
                 "trackIndex": c.get("trackIndex", 0),
@@ -965,7 +1054,7 @@ def run_audio_peak_check(spec_json_path: str):
             raw_kfs.append((round(in_sec, 3), round(cur_vol, 2)))
             for rs, re_idx in merged:
                 reg_peak = float(np.max(eff[rs:re_idx]))
-                duck_vol = round(cur_vol + (target_db - reg_peak), 2)
+                duck_vol = round(cur_vol + (aim_db - reg_peak), 2)
                 st_t = max(in_sec, round(in_sec + rs * 0.1, 3))
                 en_t = min(out_sec, round(in_sec + re_idx * 0.1, 3))
                 pre_t = max(in_sec, round(st_t - ramp, 3))
@@ -1043,7 +1132,8 @@ if __name__ == "__main__":
         custom_f = sys.argv[5] if len(sys.argv) > 5 else ""
         res = run_filler_detect(media_path, lang, model_sz, custom_f)
     elif action == "clean_audio":
-        res = run_clean_audio(media_path)
+        st = sys.argv[3] if len(sys.argv) > 3 else "medium"
+        res = run_clean_audio(media_path, st)
     elif action == "vad_nonspeech":
         th = float(sys.argv[3]) if len(sys.argv) > 3 else 0.5
         ms = int(sys.argv[4]) if len(sys.argv) > 4 else 500

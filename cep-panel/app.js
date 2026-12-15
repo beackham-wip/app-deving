@@ -92,6 +92,10 @@
   const audioCeilingCloseBtn = document.getElementById("audioCeilingCloseBtn");
   const audioCeilingInput = document.getElementById("audioCeilingInput");
   const runAudioCeilingBtn = document.getElementById("runAudioCeilingBtn");
+  const cleanAudioDrawer = document.getElementById("cleanAudioDrawer");
+  const cleanAudioCloseBtn = document.getElementById("cleanAudioCloseBtn");
+  const cleanAudioModeHint = document.getElementById("cleanAudioModeHint");
+  const runCleanAudioBtn = document.getElementById("runCleanAudioBtn");
   const toolkitResultToggleBtn = document.getElementById("toolkitResultToggleBtn");
   const toolkitResultClearBtn = document.getElementById("toolkitResultClearBtn");
   const setAutoBackup = document.getElementById("setAutoBackup");
@@ -140,7 +144,7 @@
     const finalTitle = `${prefix} ${title || (errorText ? errorText.slice(0, 60) : "ฟีดแบกจากผู้ใช้งาน")}`.trim();
 
     const envLines = [
-      `- **App:** Antigravity Agent Chat v2.1.0 (Premiere Pro CEP)`,
+      `- **App:** Antigravity Agent Chat v2.2.0 (Premiere Pro CEP)`,
       `- **Premiere Context:** ${premiereContextText ? premiereContextText.textContent : "unknown"}`,
       `- **Platform:** ${navigator.platform || "Windows"}`,
     ];
@@ -820,8 +824,8 @@
     if (/^(เช็ก\s*offline|ไฟล์\s*offline|เช็กไฟล์\s*offline)$/.test(t)) {
       return { type: "jsx", fn: "quickCheckOfflineMedia", label: "เช็กไฟล์ Offline" };
     }
-    if (/^(หาช่วงเงียบ|เช็กช่วงเงียบ|ตัดช่วงเงียบ|detect silence)$/.test(t)) {
-      return { type: "local", action: "localSilence", label: "หาช่วงเงียบ (FFmpeg)" };
+    if (/^(หาช่วงเงียบ|เช็กช่วงเงียบ|ตัดช่วงเงียบ|detect silence|เช็ก\s*dead\s*air|ตรวจ\s*dead\s*air|dead\s*air)$/.test(t)) {
+      return { type: "local", action: "localSilence", label: "🚨 เช็ก Dead Air (>3 วิ)" };
     }
     if (/^(ทำซับ|สร้าง\s*srt|ทำซับ\s*srt|ถอดเสียง)$/.test(t)) {
       return { type: "local", action: "localSrt", label: "ทำซับ SRT (Whisper)" };
@@ -1157,21 +1161,22 @@
       }
 
       if (action === "localSilence") {
-        msgUI.addTool(`FFmpeg auto-threshold: ${clipInfo.clipName}`);
-        msgUI.startProgress(`กำลังหาช่วงเงียบ: ${clipInfo.clipName}`, { pollLocal: true });
+        msgUI.addTool(`FFmpeg ตรวจ Dead Air (>3 วิ): ${clipInfo.clipName}`);
+        msgUI.startProgress(`กำลังสแกนหาช่วงเงียบยาว >3 วิ: ${clipInfo.clipName}`, { pollLocal: true });
         const res = await fetch(`${BRIDGE_URL}/local/silence`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mediaPath: clipInfo.mediaPath, noiseDb: "auto", minDur: "0.5" }),
+          body: JSON.stringify({ mediaPath: clipInfo.mediaPath, noiseDb: "auto", minDur: "3.0" }),
         });
         const data = await res.json();
         if (!data.ok) {
-          msgUI.setError(data.error || "ตรวจช่วงเงียบไม่สำเร็จ");
+          msgUI.setError(data.error || "ตรวจ Dead Air ไม่สำเร็จ");
           return;
         }
         let marked = 0;
+        let markCappedNote = "";
         if (data.ranges && data.ranges.length > 0) {
-          msgUI.updateProgress("กำลังปัก Marker ลงบน Timeline...", 95);
+          msgUI.updateProgress("กำลังปัก Marker ชี้จุด Dead Air บน Timeline...", 95);
           const payload = JSON.stringify({
             ranges: data.ranges,
             timelineStartSec: clipInfo.timelineStartSec,
@@ -1181,17 +1186,27 @@
           const markRaw = await evalExtendScript(`quickAddSilenceMarkers(${JSON.stringify(payload)})`);
           const markRes = JSON.parse(markRaw || "{}");
           marked = markRes.added || 0;
+          if (markRes.capped) {
+            markCappedNote = ` *(คัด ${marked} ช่วงที่ยาวที่สุดกระจายทั่วทั้งคลิป)*`;
+          }
         }
         const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
         const volInfo = data.meanVolumeDb !== null && data.meanVolumeDb !== undefined
           ? `\n(ความดังเฉลี่ยคลิป: ${data.meanVolumeDb} dB • เกณฑ์ตรวจเงียบ: ${data.usedThresholdDb} dB)`
           : "";
-        msgUI.appendToken(
-          `ตรวจคลิป \`${clipInfo.clipName}\` เสร็จแล้ว!${volInfo}\n` +
-          `พบช่วงเงียบ **${data.count} จุด** (รวม ${data.totalSilenceSec} วินาที)\n` +
-          `ปัก Marker สีส้มลงบน Timeline ให้แล้ว **${marked} จุด**`
-        );
-        msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (FFmpeg Local Auto)`, true);
+        if (data.count === 0) {
+          msgUI.appendToken(
+            `✅ ตรวจ Dead Air (>3 วิ) คลิป \`${clipInfo.clipName}\` เรียบร้อย!${volInfo}\n` +
+            `ไม่พบช่วงเงียบยาวเกิน 3 วินาที พร้อม Export ครับ`
+          );
+        } else {
+          msgUI.appendToken(
+            `🚨 ตรวจ Dead Air (>3 วิ) คลิป \`${clipInfo.clipName}\` เสร็จแล้ว!${volInfo}\n` +
+            `พบหลุมเงียบยาว >3 วิ ทั้งหมด **${data.count} จุด** (รวม ${data.totalSilenceSec} วินาที)\n` +
+            `ปัก Marker สีส้มพร้อมแถบความยาวบน Timeline ให้แล้ว **${marked} จุด**${markCappedNote}`
+          );
+        }
+        msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Dead Air Check)`, true);
       } else if (action === "localSrt") {
         msgUI.addTool(`Whisper Local ถอดเสียง: ${clipInfo.clipName}`);
         msgUI.startProgress(`กำลังถอดเสียงทำซับ: ${clipInfo.clipName}`, { pollLocal: true });
@@ -1411,27 +1426,43 @@
         attachRestoreBackupButton(msgUI, backupInfo);
         msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Whisper Local)`, true);
       } else if (action === "localCleanAudio") {
-        msgUI.addTool(`FFmpeg ล้างเสียงซ่า + ปรับความดัง: ${clipInfo.clipName}`);
-        msgUI.startProgress(`กำลังคลีนเสียง: ${clipInfo.clipName}`, { pollLocal: true });
+        const strength = (opts && opts.strength) || "medium";
+        const strLabel = strength === "heavy" ? "หนัก" : strength === "light" ? "เบา" : "กลาง";
+        msgUI.addTool(`ล้างเสียงระดับ Studio (${strLabel}): ${clipInfo.clipName}`);
+        msgUI.startProgress(`กำลังล้างเสียง Studio (${strLabel}): ${clipInfo.clipName}`, { pollLocal: true });
         const res = await fetch(`${BRIDGE_URL}/local/clean_audio`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mediaPath: clipInfo.mediaPath }),
+          body: JSON.stringify({ mediaPath: clipInfo.mediaPath, strength }),
         });
         const data = await res.json();
         if (!data.ok) {
-          msgUI.setError(data.error || "คลีนเสียงไม่สำเร็จ");
+          msgUI.setError(data.error || "ล้างเสียง Studio ไม่สำเร็จ");
           return;
         }
-        msgUI.addTool("Import ไฟล์เสียงคลีนเข้า Project Panel");
-        await evalExtendScript(`quickImportFile(${JSON.stringify(data.cleanPath)})`);
-        const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
-        msgUI.appendToken(
-          `คลีนเสียงคลิป \`${clipInfo.clipName}\` เสร็จแล้ว!\n` +
-          `ตัดเสียงฮัมต่ำ (<80Hz) + ลดเสียงซ่า + ปรับความดังมาตรฐาน (-16 LUFS)\n` +
-          `Import ไฟล์ \`${data.filename}\` เข้า Project Panel เรียบร้อย (ลากมาวางแทนเสียงเดิมได้เลย)`
+        msgUI.updateProgress("กำลังวางเสียงคลีนลงแทร็ก A2 ให้ตรงรอยตัดเดิมทุกท่อน...", 96);
+        const placeRes = await evalExtendScriptJson(
+          `quickPlaceCleanedAudioOnTrackA2(${JSON.stringify(
+            JSON.stringify({ cleanPath: data.cleanPath, sourceMediaPath: clipInfo.mediaPath })
+          )})`
         );
-        msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (FFmpeg Denoise Local)`, true);
+        const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
+        const sizeNote = data.sizeMb ? ` (${data.sizeMb} MB)` : "";
+        if (placeRes && placeRes.ok) {
+          msgUI.appendToken(
+            `🧠 **ล้างเสียงระดับ Studio (${strLabel}) เสร็จแล้ว!**\n` +
+            `• ไฟล์เสียงคลีน: \`${data.filename}\`${sizeNote} (Bin \`05_CleanAudio\`)\n` +
+            `• ${placeRes.message}`
+          );
+        } else {
+          await evalExtendScript(`quickImportFile(${JSON.stringify(data.cleanPath)})`);
+          msgUI.appendToken(
+            `🧠 **ล้างเสียง Studio (${strLabel}) เสร็จแล้ว!**\n` +
+            `• Import ไฟล์ \`${data.filename}\`${sizeNote} เข้า Project Panel เรียบร้อย\n` +
+            `*(หมายเหตุ: ${(placeRes && placeRes.message) || "วางลงแทร็ก A2 อัตโนมัติไม่สำเร็จ — สามารถลากจาก Project Panel มาวางเองได้"})*`
+          );
+        }
+        msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Studio Clean → A2)`, true);
       } else if (action === "localBeats") {
         msgUI.addTool("อ่านแทร็กเพลง/เสียงบน Timeline...");
         const mInfo = await evalExtendScriptJson("quickGetMusicClipMedia()");
@@ -2140,6 +2171,7 @@
     if (feedbackToggleBtn) feedbackToggleBtn.classList.remove("active");
     if (audioCeilingDrawer) audioCeilingDrawer.hidden = true;
     if (audioCeilingToggleBtn) audioCeilingToggleBtn.classList.remove("active");
+    if (cleanAudioDrawer) cleanAudioDrawer.hidden = true;
   }
 
   function renderPresetsUI() {
@@ -2860,13 +2892,20 @@
     const groups = [];
     const used = new Set();
 
+    function compactLen(txt) {
+      return String(txt || "").replace(/[\s.,!?;:"'()\[\]…-]+/g, "").length;
+    }
+
     for (let i = 0; i < cues.length; i++) {
       if (used.has(i)) continue;
+      // Ignore very short filler/acknowledgement phrases (e.g. "โอเคครับ", "ใช่ครับ", "นะครับ")
+      if (compactLen(cues[i].text) < 9) continue;
       const chain = [i];
       let lastIdx = i;
 
       for (let j = i + 1; j < Math.min(cues.length, lastIdx + 7); j++) {
         if (used.has(j)) continue;
+        if (compactLen(cues[j].text) < 9) continue;
         if (cues[j].startSec - cues[lastIdx].endSec > maxGapSec) break;
         const sim = takeSimilarityScore(cues[lastIdx].text, cues[j].text);
         if (sim >= minSim) {
@@ -3033,14 +3072,14 @@
         `\n\nเลือกจัดการบน Timeline ได้เลย:`
       );
 
-      msgUI.addActionButton(`🔴 ปัก Marker แดง (${oldTakes.length} จุด)`, async (btn) => {
+      msgUI.addActionButton(`🔴🟢 ปัก Marker คู่ ลบ/เก็บ (${groups.length} ชุด)`, async (btn) => {
         btn.disabled = true;
         const mUI = createAssistantMessage();
-        const res = await evalExtendScriptJson(`quickMarkRepeatedTakes(${JSON.stringify(JSON.stringify({ takes: oldTakes }))})`);
+        const res = await evalExtendScriptJson(`quickMarkRepeatedTakes(${JSON.stringify(JSON.stringify({ groups }))})`);
         if (res.ok) {
           mUI.appendToken(res.message);
           mUI.setMeta("⚡ 0 Token (Mark Repeated Takes)", true);
-          btn.textContent = "✅ ปัก Marker แล้ว";
+          btn.textContent = "✅ ปัก Marker คู่แล้ว";
         } else {
           mUI.setError(res.message || "ปัก Marker ไม่สำเร็จ");
           btn.disabled = false;
@@ -3267,6 +3306,7 @@
       else if (target === "proof" && proofToggleBtn) proofToggleBtn.click();
       else if (target === "preset") togglePresetDrawer();
       else if (target === "audioCeiling") toggleAudioCeilingDrawer();
+      else if (target === "cleanAudio") toggleCleanAudioDrawer();
     });
   });
 
@@ -3328,6 +3368,53 @@
       populateEditSettingsUI();
       closeAllDrawers();
       runLocalWorkflow("localAudioCeiling", `🎚️ คุมเสียง (ไม่เกิน ${targetDb} dB)`, { targetDb });
+    });
+  }
+
+  // Clean Audio 2-Mode Drawer
+  let selectedCleanStrength = "medium";
+  function updateCleanAudioHint() {
+    if (!cleanAudioModeHint) return;
+    const modeRadio = document.querySelector('input[name="cleanMode"]:checked');
+    const mode = modeRadio ? modeRadio.value : "fast";
+    cleanAudioModeHint.textContent =
+      mode === "studio"
+        ? "ล้างเสียงหนัก → วางแทร็ก A2 ตรงรอยตัดเดิมทุกท่อน + Mute A1 เทียบได้"
+        : "แปะ DeNoise บน Timeline ทันที (ไม่สร้างไฟล์ใหม่)";
+  }
+  function toggleCleanAudioDrawer() {
+    if (!cleanAudioDrawer) return;
+    const willShow = cleanAudioDrawer.hidden;
+    closeAllDrawers();
+    cleanAudioDrawer.hidden = !willShow;
+    if (willShow) updateCleanAudioHint();
+  }
+  if (cleanAudioCloseBtn) cleanAudioCloseBtn.addEventListener("click", () => closeAllDrawers());
+  document.querySelectorAll('input[name="cleanMode"]').forEach((r) => {
+    r.addEventListener("change", updateCleanAudioHint);
+  });
+  document.querySelectorAll(".clean-str-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      selectedCleanStrength = chip.getAttribute("data-str") || "medium";
+      document.querySelectorAll(".clean-str-chip").forEach((c) => {
+        c.classList.toggle("active", c === chip);
+      });
+    });
+  });
+  if (runCleanAudioBtn) {
+    runCleanAudioBtn.addEventListener("click", () => {
+      const modeRadio = document.querySelector('input[name="cleanMode"]:checked');
+      const mode = modeRadio ? modeRadio.value : "fast";
+      const str = selectedCleanStrength || "medium";
+      closeAllDrawers();
+      if (mode === "studio") {
+        const strLabel = str === "heavy" ? "หนัก" : str === "light" ? "เบา" : "กลาง";
+        runLocalWorkflow("localCleanAudio", `🧠 คลีนเสียง Studio (${strLabel})`, { strength: str });
+      } else {
+        const amtMap = { light: 20, medium: 40, heavy: 65 };
+        const amt = amtMap[str] || 40;
+        runInstantActionWithArg("quickCleanAudioOnTimeline", amt, `🧼 คลีนเสียง DeNoise (${amt}%)`);
+      }
     });
   }
 

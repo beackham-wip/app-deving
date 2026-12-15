@@ -12,7 +12,7 @@
       <div class="brand">
         <span class="status-dot" id="statusDot" title="Checking bridge..."></span>
         <div class="brand-text">
-          <span class="brand-title">Antigravity <small style="font-weight:500;color:#8f93a0;font-size:10px;">v2.1.0</small></span>
+          <span class="brand-title">Antigravity <small style="font-weight:500;color:#8f93a0;font-size:10px;">v2.2.0</small></span>
           <span class="brand-sub" id="statusText">กำลังเชื่อมต่อ...</span>
         </div>
       </div>
@@ -96,9 +96,9 @@
             <span class="tc-title">🎚️ คุมเสียง</span>
             <span class="tc-desc">ตั้งค่าเพดาน dB ไม่ให้เสียงเกิน</span>
           </button>
-          <button class="tool-card instant-btn" data-action="quickCleanAudioOnTimeline">
+          <button class="tool-card" data-open-drawer="cleanAudio">
             <span class="tc-title">🧼 คลีนเสียง</span>
-            <span class="tc-desc">DeNoise บน Timeline</span>
+            <span class="tc-desc">โหมดเร็ว / Studio ล้างหนัก</span>
           </button>
           <button class="tool-card instant-btn" data-action="quickAddAudioCrossfade">
             <span class="tc-title">✨ Crossfade รอยต่อ</span>
@@ -109,8 +109,8 @@
             <span class="tc-desc">ปัก Marker ตามจังหวะเพลง</span>
           </button>
           <button class="tool-card instant-btn" data-action="localSilence">
-            <span class="tc-title">🔇 หาช่วงเงียบ</span>
-            <span class="tc-desc">ปัก Marker สีส้มไว้ตรวจ</span>
+            <span class="tc-title">🚨 เช็ก Dead Air</span>
+            <span class="tc-desc">หาช่วงเงียบยาว >3 วิ</span>
           </button>
         </div>
 
@@ -210,6 +210,30 @@
       <div class="pipeline-footer">
         <span class="pipeline-note">กดเฉพาะจุดที่เกิน (Auto Keyframe) • ส่วนอื่นดังเท่าเดิม</span>
         <button class="pipeline-run-btn" id="runAudioCeilingBtn">▶ เริ่มคุมเสียง</button>
+      </div>
+    </div>
+
+    <!-- Clean Audio 2-Mode Drawer -->
+    <div class="pipeline-drawer preset-drawer" id="cleanAudioDrawer" hidden>
+      <div class="pipeline-header">
+        <span class="pipeline-title">🧼 คลีนเสียง 2 โหมด <small>(0 Token)</small></span>
+        <button class="pipeline-close" id="cleanAudioCloseBtn" title="ปิด">✕</button>
+      </div>
+      <div class="split-mode-row">
+        <label class="split-radio"><input type="radio" name="cleanMode" value="fast" checked /> ⚡ โหมดเร็ว (DeNoise)</label>
+        <label class="split-radio"><input type="radio" name="cleanMode" value="studio" /> 🧠 ล้างหนัก (Studio → A2)</label>
+      </div>
+      <div class="split-input-row" style="justify-content:space-between;">
+        <span class="split-unit">ระดับความแรง:</span>
+        <div class="db-preset-row" style="margin:0;">
+          <button class="db-chip clean-str-chip" data-str="light">เบา</button>
+          <button class="db-chip clean-str-chip active" data-str="medium">กลาง</button>
+          <button class="db-chip clean-str-chip" data-str="heavy">หนัก</button>
+        </div>
+      </div>
+      <div class="pipeline-footer">
+        <span class="pipeline-note" id="cleanAudioModeHint">แปะ DeNoise บน Timeline ทันที (ไม่สร้างไฟล์ใหม่)</span>
+        <button class="pipeline-run-btn" id="runCleanAudioBtn">▶ เริ่มคลีนเสียง</button>
       </div>
     </div>
 

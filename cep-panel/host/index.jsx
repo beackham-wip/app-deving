@@ -397,18 +397,44 @@ function quickAddSilenceMarkers(payloadJson) {
         var tStart = Number(data.timelineStartSec || 0);
         var tEnd = Number(data.timelineEndSec || 999999);
         var sIn = Number(data.sourceInSec || 0);
-        var added = 0;
+        var MAX_MARKERS = 400;
 
-        for (var i = 0; i < ranges.length && added < 40; i++) {
+        // Collect all in-bounds ranges first so long timelines aren't truncated to only the first 2 minutes
+        var valid = [];
+        for (var i = 0; i < ranges.length; i++) {
             var r = ranges[i];
             var mappedStart = tStart + (Number(r.start) - sIn);
             if (mappedStart < tStart || mappedStart > tEnd) continue;
-            var m = seq.markers.createMarker(mappedStart);
-            m.name = "Silence (" + r.duration + "s)";
-            m.setColorByIndex(2); // orange/yellow highlight
-            added++;
+            valid.push({
+                mappedStart: mappedStart,
+                duration: Number(r.duration || 0)
+            });
         }
-        return JSON.stringify({ ok: true, added: added });
+
+        var totalValid = valid.length;
+        var capped = false;
+        if (valid.length > MAX_MARKERS) {
+            capped = true;
+            // Prioritize the longest silences across the ENTIRE timeline, then sort back chronologically
+            valid.sort(function (a, b) { return b.duration - a.duration; });
+            valid = valid.slice(0, MAX_MARKERS);
+            valid.sort(function (a, b) { return a.mappedStart - b.mappedStart; });
+        }
+
+        var added = 0;
+        for (var j = 0; j < valid.length; j++) {
+            var item = valid[j];
+            var m = seq.markers.createMarker(item.mappedStart);
+            if (m) {
+                m.name = "Silence (" + item.duration + "s)";
+                if (item.duration > 0.05) {
+                    try { m.end = item.mappedStart + item.duration; } catch (eEnd) {}
+                }
+                m.setColorByIndex(2); // orange/yellow highlight
+                added++;
+            }
+        }
+        return JSON.stringify({ ok: true, added: added, totalValid: totalValid, capped: capped, maxMarkers: MAX_MARKERS });
     } catch (err) {
         return JSON.stringify({ ok: false, message: "ใส่ Marker ช่วงเงียบไม่สำเร็จ: " + String(err) });
     }
@@ -425,12 +451,14 @@ function quickImportFile(filePath) {
     }
 }
 
-function quickCleanAudioOnTimeline() {
+function quickCleanAudioOnTimeline(amountPct) {
     try {
         var proj = app.project;
         if (!proj || !proj.activeSequence) {
             return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
         }
+        var reqAmt = Number(amountPct);
+        var hasCustomAmt = !isNaN(reqAmt) && reqAmt > 0 && reqAmt <= 100;
         app.enableQE();
         var seq = proj.activeSequence;
         var qeSeq = qe.project.getActiveSequence();
@@ -514,6 +542,23 @@ function quickCleanAudioOnTimeline() {
                     try {
                         matchedQe.addAudioEffect(denoiseFx);
                         applied++;
+                        if (hasCustomAmt && dClip.components) {
+                            for (var ci2 = 0; ci2 < dClip.components.numItems; ci2++) {
+                                var comp2 = dClip.components[ci2];
+                                var dn2 = String(comp2.displayName || "");
+                                if ((dn2 === usedFxName || dn2.indexOf("DeNoise") !== -1) && comp2.properties) {
+                                    for (var p2 = 0; p2 < comp2.properties.numItems; p2++) {
+                                        var pr2 = comp2.properties[p2];
+                                        var pn2 = String(pr2.displayName || "").toLowerCase();
+                                        if (pn2.indexOf("amount") !== -1 || pn2.indexOf("reduction") !== -1) {
+                                            try { pr2.setValue(reqAmt, true); } catch (eAmt) {}
+                                            break;
+                                        }
+                                    }
+                                    break;
+                                }
+                            }
+                        }
                     } catch (e) {}
                 }
             }
@@ -522,7 +567,7 @@ function quickCleanAudioOnTimeline() {
         return JSON.stringify({
             ok: true,
             message:
-                "ใส่เอฟเฟกต์ **" + usedFxName + "** ลงบน **Timeline ปัจจุบัน** (" + scopeLabel + ") เรียบร้อยแล้ว!\n" +
+                "ใส่เอฟเฟกต์ **" + usedFxName + "**" + (hasCustomAmt ? " (" + reqAmt + "%)" : "") + " ลงบน **Timeline ปัจจุบัน** (" + scopeLabel + ") เรียบร้อยแล้ว!\n" +
                 "• ใส่ใหม่: **" + applied + " คลิป**" + (skipped > 0 ? " • ข้ามที่มีอยู่แล้ว: " + skipped + " คลิป" : "") + "\n" +
                 "*(ไม่สร้างไฟล์ใหม่ • ปรับความแรงเพิ่มใน Effect Controls หรือกด Ctrl+Z ย้อนได้)*"
         });
@@ -1692,26 +1737,85 @@ function quickMarkRepeatedTakes(payloadJson) {
             return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
         }
         var data = JSON.parse(payloadJson);
+        var groups = data.groups || [];
         var takes = data.takes || [];
         var seq = proj.activeSequence;
-        var added = 0;
+        var addedRed = 0;
+        var addedGreen = 0;
 
+        function shortSnippet(s) {
+            var clean = String(s || "").replace(/\s+/g, " ");
+            return clean.length > 28 ? clean.substring(0, 28) + "..." : clean;
+        }
+
+        if (groups.length > 0) {
+            for (var gi = 0; gi < groups.length; gi++) {
+                var g = groups[gi];
+                var gNum = gi + 1;
+                var olds = g.oldTakes || [];
+                for (var oi = 0; oi < olds.length; oi++) {
+                    var ot = olds[oi];
+                    var st = Math.max(0, Number(ot.startSec || 0));
+                    var en = Math.max(st, Number(ot.endSec || st));
+                    try {
+                        var mk = seq.markers.createMarker(st);
+                        mk.name = "[-] ชุด " + gNum + " (ลบ): " + shortSnippet(ot.text);
+                        mk.comments = "เทคเก่าชุดที่ " + gNum + " (" + st.toFixed(1) + "s - " + en.toFixed(1) + "s)\n" + String(ot.text || "");
+                        if (en > st + 0.05) {
+                            try { mk.end = en; } catch (eEnd1) {}
+                        }
+                        try { mk.setColorByIndex(1); } catch (ce1) {} // Red
+                        addedRed++;
+                    } catch (me1) {}
+                }
+                if (g.keptTake) {
+                    var kt = g.keptTake;
+                    var kst = Math.max(0, Number(kt.startSec || 0));
+                    var ken = Math.max(kst, Number(kt.endSec || kst));
+                    try {
+                        var mk2 = seq.markers.createMarker(kst);
+                        mk2.name = "[+] ชุด " + gNum + " (เก็บ): " + shortSnippet(kt.text);
+                        mk2.comments = "เทคสุดท้ายที่เก็บ ชุดที่ " + gNum + " (" + kst.toFixed(1) + "s - " + ken.toFixed(1) + "s)\n" + String(kt.text || "");
+                        if (ken > kst + 0.05) {
+                            try { mk2.end = ken; } catch (eEnd2) {}
+                        }
+                        try { mk2.setColorByIndex(0); } catch (ce2) {} // Green
+                        addedGreen++;
+                    } catch (me2) {}
+                }
+            }
+            return JSON.stringify({
+                ok: true,
+                added: addedRed + addedGreen,
+                addedRed: addedRed,
+                addedGreen: addedGreen,
+                message:
+                    "ปัก Marker เทคซ้ำแบบคู่สีพร้อมแถบความยาวเรียบร้อย!\n" +
+                    "• 🔴 **สีแดง (เทคเก่าเตรียมลบ):** " + addedRed + " ช่วง\n" +
+                    "• 🟢 **สีเขียว (เทคสุดท้ายที่เก็บ):** " + addedGreen + " ช่วง"
+            });
+        }
+
+        // Fallback for legacy flat takes array
         for (var i = 0; i < takes.length; i++) {
             var tk = takes[i];
-            var st = Math.max(0, Number(tk.startSec || 0));
-            var en = Math.max(st, Number(tk.endSec || st));
+            var st2 = Math.max(0, Number(tk.startSec || 0));
+            var en2 = Math.max(st2, Number(tk.endSec || st2));
             try {
-                var mk = seq.markers.createMarker(st);
-                mk.name = "เทคซ้ำ #" + (i + 1);
-                mk.comments = String(tk.text || "") + " (" + st.toFixed(1) + "s - " + en.toFixed(1) + "s)";
-                try { mk.setColorByIndex(1); } catch (ce) {} // Red
-                added++;
-            } catch (me) {}
+                var mk3 = seq.markers.createMarker(st2);
+                mk3.name = "[-] เทคซ้ำ #" + (i + 1) + ": " + shortSnippet(tk.text);
+                mk3.comments = String(tk.text || "") + " (" + st2.toFixed(1) + "s - " + en2.toFixed(1) + "s)";
+                if (en2 > st2 + 0.05) {
+                    try { mk3.end = en2; } catch (eEnd3) {}
+                }
+                try { mk3.setColorByIndex(1); } catch (ce3) {} // Red
+                addedRed++;
+            } catch (me3) {}
         }
         return JSON.stringify({
             ok: true,
-            added: added,
-            message: "🔴 ปัก Marker สีแดงตรงเทคพูดซ้ำให้แล้ว **" + added + " จุด** บน Timeline!"
+            added: addedRed,
+            message: "🔴 ปัก Marker สีแดงตรงเทคพูดซ้ำให้แล้ว **" + addedRed + " ช่วง** บน Timeline!"
         });
     } catch (err) {
         return JSON.stringify({ ok: false, message: "ปัก Marker เทคซ้ำไม่สำเร็จ: " + String(err) });
@@ -2137,5 +2241,124 @@ function quickApplyAudioPeakCeiling(payloadJson) {
         });
     } catch (err) {
         return JSON.stringify({ ok: false, message: "ปรับเพดานเสียงไม่สำเร็จ: " + String(err) });
+    }
+}
+
+function quickPlaceCleanedAudioOnTrackA2(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var data = JSON.parse(payloadJson);
+        var cleanPath = String(data.cleanPath || "");
+        var sourceMediaPath = String(data.sourceMediaPath || "");
+        if (!cleanPath) {
+            return JSON.stringify({ ok: false, message: "ไม่พบไฟล์เสียงที่คลีนแล้ว" });
+        }
+
+        function normPath(p) {
+            return String(p || "").replace(/\\/g, "/").toLowerCase();
+        }
+        var normClean = normPath(cleanPath);
+        var normSrc = normPath(sourceMediaPath);
+
+        // Find or create 05_CleanAudio bin
+        var targetBin = null;
+        for (var b = 0; b < proj.rootItem.children.numItems; b++) {
+            var ch = proj.rootItem.children[b];
+            if (ch && ch.type === 2 && String(ch.name) === "05_CleanAudio") {
+                targetBin = ch;
+                break;
+            }
+        }
+        if (!targetBin) {
+            try { targetBin = proj.rootItem.createBin("05_CleanAudio"); } catch (eBin) { targetBin = proj.rootItem; }
+        }
+
+        function findProjectItemByMediaPath(container, targetNorm) {
+            if (!container || !container.children) return null;
+            for (var i = 0; i < container.children.numItems; i++) {
+                var it = container.children[i];
+                if (!it) continue;
+                if (it.type === 2) {
+                    var found = findProjectItemByMediaPath(it, targetNorm);
+                    if (found) return found;
+                } else {
+                    try {
+                        var mp = it.getMediaPath ? it.getMediaPath() : "";
+                        if (mp && normPath(mp) === targetNorm) return it;
+                    } catch (eMp) {}
+                }
+            }
+            return null;
+        }
+
+        var cleanItem = findProjectItemByMediaPath(proj.rootItem, normClean);
+        if (!cleanItem) {
+            proj.importFiles([cleanPath], true, targetBin, false);
+            cleanItem = findProjectItemByMediaPath(targetBin, normClean) || findProjectItemByMediaPath(proj.rootItem, normClean);
+        } else {
+            try { if (cleanItem.refreshMedia) cleanItem.refreshMedia(); } catch (eRef) {}
+        }
+
+        if (!cleanItem) {
+            return JSON.stringify({ ok: false, message: "นำเข้าไฟล์เสียงที่คลีนแล้วไม่สำเร็จ" });
+        }
+
+        var seq = proj.activeSequence;
+        if (seq.audioTracks.numTracks < 2) {
+            try {
+                app.enableQE();
+                var qeSeq = qe.project.getActiveSequence();
+                if (qeSeq) qeSeq.addTracks(0, 0, 1, 1);
+            } catch (eAddT) {}
+        }
+        if (seq.audioTracks.numTracks < 2) {
+            return JSON.stringify({ ok: false, message: "Sequence มีแทร็กเสียงไม่พอ (ต้องมีอย่างน้อย A1 และ A2)" });
+        }
+
+        var srcTrack = seq.audioTracks[0];
+        var dstTrack = seq.audioTracks[1];
+        var placed = 0;
+
+        for (var ci = 0; ci < srcTrack.clips.numItems; ci++) {
+            var clip = srcTrack.clips[ci];
+            if (!clip || !clip.projectItem) continue;
+            var cmp = "";
+            try { cmp = clip.projectItem.getMediaPath ? clip.projectItem.getMediaPath() : ""; } catch (eC) {}
+            if (normSrc && cmp && normPath(cmp) !== normSrc) continue;
+
+            try {
+                if (clip.inPoint && clip.outPoint && cleanItem.setInPoint && cleanItem.setOutPoint) {
+                    cleanItem.setInPoint(String(clip.inPoint.ticks), 4);
+                    cleanItem.setOutPoint(String(clip.outPoint.ticks), 4);
+                }
+                dstTrack.overwriteClip(cleanItem, clip.start);
+                placed++;
+            } catch (ePlace) {}
+        }
+
+        try { if (cleanItem.clearInPoint) cleanItem.clearInPoint(); } catch (eCi) {}
+        try { if (cleanItem.clearOutPoint) cleanItem.clearOutPoint(); } catch (eCo) {}
+
+        var mutedA1 = false;
+        if (placed > 0) {
+            try {
+                srcTrack.setMute(1);
+                mutedA1 = true;
+            } catch (eMute) {}
+        }
+
+        return JSON.stringify({
+            ok: placed > 0,
+            placed: placed,
+            mutedA1: mutedA1,
+            message: placed > 0
+                ? "วางเสียงคลีน Studio ลงแทร็ก **A2** ตรงรอยตัดเดิม **" + placed + " ท่อน** เป๊ะ!" + (mutedA1 ? " (Mute แทร็ก **A1** เดิมไว้ให้แล้ว กดสลับ Mute เทียบเสียง Before/After ได้ทันที)" : "")
+                : "ไม่พบคลิปบนแทร็ก A1 ที่ตรงกับไฟล์เสียงนี้"
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "วางเสียงคลีนบนแทร็ก A2 ไม่สำเร็จ: " + String(err) });
     }
 }
