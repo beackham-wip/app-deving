@@ -75,7 +75,7 @@
           </button>
           <button class="tool-card instant-btn" data-action="localFillers">
             <span class="tc-title">🗣️ ตัดเอ่อ/อ่า</span>
-            <span class="tc-desc">ตัดคำติดปากที่ตั้งค่าไว้</span>
+            <span class="tc-desc">Marker / ตัดคลิป / ล้างซับ</span>
           </button>
           <button class="tool-card" data-open-drawer="takes">
             <span class="tc-title">🔁 จับเทคซ้ำ</span>
@@ -115,6 +115,10 @@
         </div>
 
         <div class="toolkit-grid" data-tk-pane="sub">
+          <button class="tool-card" data-open-drawer="srt">
+            <span class="tc-title">💬 ทำซับ SRT</span>
+            <span class="tc-desc">Gemini Audio • วาง Timeline ทันที</span>
+          </button>
           <button class="tool-card" data-open-drawer="search">
             <span class="tc-title">🔎 ค้นคำพูด</span>
             <span class="tc-desc">คลิกเด้ง Playhead ทันที</span>
@@ -123,15 +127,11 @@
             <span class="tc-title">✍️ ตรวจคำผิด .srt</span>
             <span class="tc-desc">คลังคำ 0 Token + AI</span>
           </button>
-          <button class="tool-card instant-btn" data-action="localSrt">
-            <span class="tc-title">💬 ทำซับ SRT</span>
-            <span class="tc-desc">ถอดเสียง Local GPU</span>
-          </button>
-          <button class="tool-card instant-btn ai-card" data-prompt="ช่วยดูโครงสร้าง Timeline และสรุปไอเดีย YouTube Chapters (พร้อมช่วงเวลา) ให้หน่อย">
+          <button class="tool-card instant-btn ai-card" data-prompt="ช่วยดูโครงสร้าง Timeline และสรุปไอเดีย YouTube Chapters (พร้อมช่วงเวลา) ให้หน่อย" hidden>
             <span class="tc-title">📑 YouTube Chapters</span>
             <span class="tc-desc">AI สรุปช่วงเวลาบท</span>
           </button>
-          <button class="tool-card instant-btn ai-card" data-prompt="ช่วยเช็ก Timeline ปัจจุบันและแนะนำช่วงที่น่าตัดทำคลิปสั้น (Shorts/TikTok) ให้หน่อย">
+          <button class="tool-card instant-btn ai-card" data-prompt="ช่วยเช็ก Timeline ปัจจุบันและแนะนำช่วงที่น่าตัดทำคลิปสั้น (Shorts/TikTok) ให้หน่อย" hidden>
             <span class="tc-title">📱 คัดคลิปสั้น</span>
             <span class="tc-desc">AI คัดช่วง Shorts/Reels</span>
           </button>
@@ -210,6 +210,36 @@
       <div class="pipeline-footer">
         <span class="pipeline-note">กดเฉพาะจุดที่เกิน (Auto Keyframe) • ส่วนอื่นดังเท่าเดิม</span>
         <button class="pipeline-run-btn" id="runAudioCeilingBtn">▶ เริ่มคุมเสียง</button>
+      </div>
+    </div>
+
+    <!-- Subtitle SRT Drawer (Gemini Audio / Whisper) -->
+    <div class="pipeline-drawer preset-drawer" id="srtDrawer" hidden>
+      <div class="pipeline-header">
+        <span class="pipeline-title">💬 ทำซับ SRT <small>(ทดสอบเอนจินถอดเสียง)</small></span>
+        <button class="pipeline-close" id="srtCloseBtn" title="ปิด">✕</button>
+      </div>
+      <div class="split-mode-row">
+        <label class="split-radio"><input type="radio" name="srtEngine" value="gemini" checked /> ✨ Gemini Audio (แนะนำ)</label>
+        <label class="split-radio"><input type="radio" name="srtEngine" value="whisper" /> 🖥️ Whisper Local</label>
+      </div>
+      <div id="srtGeminiOpts" style="display:flex;flex-direction:column;gap:7px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <span class="split-unit" id="srtGeminiKeyStatus">🔑 Gemini API Key: กำลังเช็ก...</span>
+          <button type="button" class="preset-mini-btn" id="srtGetKeyBtn" title="เปิดหน้าขอ Gemini API Key ฟรี">🔗 ขอ Key ฟรี</button>
+        </div>
+        <input type="password" id="srtGeminiKeyInput" class="preset-input" placeholder="วาง Gemini API Key (บันทึกไว้ในเครื่องครั้งเดียว)" autocomplete="off" />
+        <label class="pipe-check"><input type="checkbox" id="srtUseStudioClean" checked /> 🧼 ใช้เสียงคลีน Studio ก่อนถอดซับ (ลดนอยส์/ดึงเสียงเบา)</label>
+        <label class="pipe-check"><input type="checkbox" id="srtEcoSpeed" /> ⏩ โหมดประหยัดพิเศษ 1.2x (ประหยัดโทเคนเพิ่ม ~17% • เหมาะกับคลิปพูดช้า)</label>
+        <label class="pipe-check"><input type="checkbox" id="srtForceRefresh" /> 🔄 ถอดเสียงใหม่ทั้งหมด (ไม่ใช้ Master Cache เดิม)</label>
+        <div class="split-mode-row" style="margin-top:2px;">
+          <label class="split-radio"><input type="radio" name="srtRange" value="120" checked /> 🧪 ทดสอบ 2 นาทีแรก (~10 วิ)</label>
+          <label class="split-radio"><input type="radio" name="srtRange" value="0" /> 🎬 ถอดทั้งคลิป</label>
+        </div>
+      </div>
+      <div class="pipeline-footer">
+        <span class="pipeline-note" id="srtDrawerHint">ส่งเสียงช่วงละ 2 นาทีให้ Gemini 3.5 Flash Lite แล้ว Import .srt เข้า Project</span>
+        <button class="pipeline-run-btn" id="runSrtBtn">▶ เริ่มทำซับ SRT</button>
       </div>
     </div>
 
@@ -441,7 +471,7 @@
       </div>
       <div class="pipeline-steps">
         <label class="pipe-check"><input type="checkbox" id="pipeVad" checked /> 1. 🎯 ตัดเสียงแทรก/เงียบ (VAD)</label>
-        <label class="pipe-check"><input type="checkbox" id="pipeFillers" /> 2. 🗣️ ตัดเอ่อ/อ่า (Whisper GPU)</label>
+        <label class="pipe-check" hidden><input type="checkbox" id="pipeFillers" /> 2. 🗣️ ตัดเอ่อ/อ่า (Whisper GPU)</label>
         <label class="pipe-check"><input type="checkbox" id="pipeDenoise" checked /> 3. 🧼 คลีนเสียง (DeNoise)</label>
         <label class="pipe-check"><input type="checkbox" id="pipeCrossfade" checked /> 4. ✨ ใส่ Crossfade รอยต่อเสียง</label>
         <label class="pipe-check"><input type="checkbox" id="pipeSrt" checked /> 5. 💬 ทำซับ SRT (Whisper GPU)</label>
@@ -470,7 +500,7 @@
       <div class="instant-bar tool-pane active" data-pane="cut" title="คำสั่งตัดต่อบนเครื่อง (0 Token)">
         <button class="instant-btn" data-action="localVadCut">🎯 ตัดเสียงแทรก</button>
         <button class="instant-btn" data-action="localJumpcut">✂️ ตัดเงียบ</button>
-        <button class="instant-btn" data-action="localFillers">🗣️ ตัดเอ่อ/อ่า</button>
+        <button class="instant-btn" data-action="localFillers" title="สแกนคำว่า เอ่อ/อ่า จาก Master SRT → ปัก Marker สีส้ม / ตัดคลิป+ซิงก์ซับ / ล้างเฉพาะซับ">🗣️ ตัดเอ่อ/อ่า</button>
         <button class="instant-btn" id="takesToggleBtn" title="จับเทคพูดซ้ำจากซับ → ปัก Marker แดง หรือตัดเทคเก่าทิ้ง (0 Token)">🔁 เทคซ้ำ</button>
         <button class="instant-btn" data-action="quickPunchInZoom">🔍 ซูมสลับ</button>
         <button class="instant-btn" id="splitToggleBtn" title="แบ่งพาร์ท / แบ่งตอนอัตโนมัติ">🎞️ แบ่งตอน</button>
@@ -479,18 +509,18 @@
 
       <div class="instant-bar tool-pane" data-pane="audio" title="คำสั่งจัดการเสียงบนเครื่อง (0 Token)">
         <button class="instant-btn" id="audioCeilingToggleBtn" title="คุมระดับเสียงสูงสุดไม่ให้เกินค่า dB ที่ตั้งเอง (0 Token)">🎚️ คุมเสียง</button>
-        <button class="instant-btn" data-action="quickCleanAudioOnTimeline">🧼 คลีนเสียง</button>
+        <button class="instant-btn" id="cleanAudioToggleBtn" title="เลือกคลีนเสียงไว DeNoise หรือ Studio ล้างเสียงหนักลงแทร็ก A2 (0 Token)">🧼 คลีนเสียง</button>
         <button class="instant-btn" data-action="quickAddAudioCrossfade">✨ Crossfade</button>
         <button class="instant-btn" data-action="localBeats">🎵 Beat Markers</button>
-        <button class="instant-btn" data-action="localSilence">🔇 หาช่วงเงียบ</button>
+        <button class="instant-btn" data-action="localSilence" title="ปัก Marker ช่วงเงียบผิดปกติเกิน 3 วินาทีทั่วทั้งไทม์ไลน์ (0 Token)">🚨 เช็ก Dead Air</button>
       </div>
 
       <div class="instant-bar tool-pane" data-pane="sub" title="ซับไตเติลและคำสั่งช่วยคิด">
+        <button class="instant-btn" id="srtToggleBtn" title="ทำซับ SRT (ดึงจากแคช 0 Token หรือถอดด้วย Gemini Audio)">💬 ทำซับ SRT</button>
         <button class="instant-btn" id="searchToggleBtn" title="ค้นหาคำพูดจากซับแล้วคลิกเด้ง Playhead ทันที (0 Token)">🔎 ค้นคำพูด</button>
         <button class="instant-btn" id="proofToggleBtn" title="ตรวจคำผิดไฟล์ .srt (คลังคำ 0 Token + AI คง Timestamp 100%)">✍️ ตรวจคำผิด</button>
-        <button class="instant-btn" data-action="localSrt">💬 ทำซับ SRT</button>
-        <button class="instant-btn ai-btn" data-prompt="ช่วยดูโครงสร้าง Timeline และสรุปไอเดีย YouTube Chapters (พร้อมช่วงเวลา) ให้หน่อย">📑 Chapters</button>
-        <button class="instant-btn ai-btn" data-prompt="ช่วยเช็ก Timeline ปัจจุบันและแนะนำช่วงที่น่าตัดทำคลิปสั้น (Shorts/TikTok) ให้หน่อย">📱 คลิปสั้น</button>
+        <button class="instant-btn ai-btn" data-prompt="ช่วยดูโครงสร้าง Timeline และสรุปไอเดีย YouTube Chapters (พร้อมช่วงเวลา) ให้หน่อย" hidden>📑 Chapters</button>
+        <button class="instant-btn ai-btn" data-prompt="ช่วยเช็ก Timeline ปัจจุบันและแนะนำช่วงที่น่าตัดทำคลิปสั้น (Shorts/TikTok) ให้หน่อย" hidden>📱 คลิปสั้น</button>
       </div>
 
       <div class="instant-bar tool-pane" data-pane="project" title="คำสั่งจัดการโปรเจกต์บนเครื่อง (0 Token)">

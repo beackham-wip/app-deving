@@ -11,6 +11,110 @@ const LOCAL_MEDIA_PY = path.resolve(__dirname, "local_media.py");
 const DATA_DIR = path.resolve(__dirname, "..", "data");
 const PRESETS_FILE = path.join(DATA_DIR, "presets.json");
 const GLOSSARY_FILE = path.join(DATA_DIR, "glossary.json");
+const CONFIG_FILE = path.join(DATA_DIR, "config.json");
+const SRT_CACHE_DIR = path.join(DATA_DIR, "srt_cache");
+const SRT_CACHE_INDEX = path.join(SRT_CACHE_DIR, "index.json");
+
+function loadSrtCacheIndex() {
+  try {
+    if (fs.existsSync(SRT_CACHE_INDEX)) {
+      const parsed = JSON.parse(fs.readFileSync(SRT_CACHE_INDEX, "utf8"));
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch (_) {}
+  return {};
+}
+
+function saveSrtCacheIndex(idx) {
+  if (!fs.existsSync(SRT_CACHE_DIR)) fs.mkdirSync(SRT_CACHE_DIR, { recursive: true });
+  fs.writeFileSync(SRT_CACHE_INDEX, JSON.stringify(idx, null, 2), "utf8");
+}
+
+function getCachedSrtEntry(timelineKey) {
+  const k = String(timelineKey || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!k) return null;
+  const idx = loadSrtCacheIndex();
+  const entry = idx[k];
+  if (!entry || !entry.srtPath || !fs.existsSync(entry.srtPath)) return null;
+  return entry;
+}
+
+function putCachedSrtEntry(timelineKey, meta) {
+  const k = String(timelineKey || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!k || !meta || !meta.srtPath || !fs.existsSync(meta.srtPath)) return null;
+  if (!fs.existsSync(SRT_CACHE_DIR)) fs.mkdirSync(SRT_CACHE_DIR, { recursive: true });
+  const cacheSrtPath = path.join(SRT_CACHE_DIR, `${k}.srt`);
+  try {
+    fs.copyFileSync(meta.srtPath, cacheSrtPath);
+  } catch (_) {}
+  const idx = loadSrtCacheIndex();
+  idx[k] = {
+    timelineKey: k,
+    srtPath: meta.srtPath,
+    cacheSrtPath: fs.existsSync(cacheSrtPath) ? cacheSrtPath : meta.srtPath,
+    filename: path.basename(meta.srtPath),
+    segmentCount: Number(meta.segmentCount || 0),
+    model: String(meta.model || ""),
+    audioSource: String(meta.audioSource || ""),
+    isTimelineExact: Boolean(meta.isTimelineExact),
+    updatedAt: new Date().toISOString(),
+  };
+  saveSrtCacheIndex(idx);
+  return idx[k];
+}
+
+function collectGlossaryHintString() {
+  const terms = [];
+  const seen = new Set();
+  const addTerm = (w) => {
+    const s = String(w || "").trim();
+    if (s && !seen.has(s.toLowerCase())) {
+      seen.add(s.toLowerCase());
+      terms.push(s);
+    }
+  };
+  try {
+    const g = loadGlossaryStore();
+    for (const r of (g.rules || [])) {
+      if (r && r.to) addTerm(r.to);
+    }
+  } catch (_) {}
+  try {
+    const pStore = loadPresetsStore();
+    const active = (pStore.presets || []).find((p) => p.id === pStore.activePresetId);
+    if (active && active.glossaryText) {
+      for (const line of String(active.glossaryText).split(/\r?\n/)) {
+        const parts = line.split(/->|=>|=/);
+        addTerm(parts.length > 1 ? parts[1] : parts[0]);
+      }
+    }
+  } catch (_) {}
+  return terms.slice(0, 35).join(", ");
+}
+
+function loadConfigStore() {
+  try {
+    if (fs.existsSync(CONFIG_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, "utf8"));
+      if (parsed && typeof parsed === "object") {
+        let gm = String(parsed.geminiModel || "gemini-3.5-flash-lite").trim();
+        if (gm === "gemini-2.5-flash") gm = "gemini-3.5-flash-lite";
+        return {
+          geminiApiKey: String(parsed.geminiApiKey || "").trim(),
+          geminiModel: gm,
+        };
+      }
+    }
+  } catch (_) {}
+  return { geminiApiKey: "", geminiModel: "gemini-3.5-flash-lite" };
+}
+
+function saveConfigStore(store) {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  fs.writeFileSync(CONFIG_FILE, JSON.stringify(store, null, 2), "utf8");
+}
 
 function loadGlossaryStore() {
   try {
@@ -298,7 +402,7 @@ let currentLocalProgress = {
   startedAt: 0,
 };
 
-function runLocalMedia(args) {
+function runLocalMedia(args, extraEnv) {
   return new Promise((resolve) => {
     currentLocalProgress = {
       running: true,
@@ -311,6 +415,7 @@ function runLocalMedia(args) {
     const proc = spawn("python", ["-u", LOCAL_MEDIA_PY, ...args], {
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
+      env: extraEnv ? { ...process.env, ...extraEnv } : process.env,
     });
 
     let stdout = "";
@@ -487,6 +592,31 @@ const server = http.createServer(async (req, res) => {
       }
       fs.writeFileSync(outPath, content, "utf8");
       sendJson(res, 200, { ok: true, srtPath: outPath, filename: path.basename(outPath) });
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "GET" && urlPath === "/config/gemini") {
+    const cfg = loadConfigStore();
+    const hasKey = Boolean(cfg.geminiApiKey || (process.env.GEMINI_API_KEY || "").trim());
+    sendJson(res, 200, { ok: true, hasGeminiKey: hasKey, geminiModel: cfg.geminiModel || "gemini-3.5-flash-lite" });
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/config/gemini") {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const cfg = loadConfigStore();
+      if (typeof body.geminiApiKey === "string") {
+        cfg.geminiApiKey = body.geminiApiKey.trim();
+      }
+      if (typeof body.geminiModel === "string" && body.geminiModel.trim()) {
+        cfg.geminiModel = body.geminiModel.trim();
+      }
+      saveConfigStore(cfg);
+      sendJson(res, 200, { ok: true, hasGeminiKey: Boolean(cfg.geminiApiKey), geminiModel: cfg.geminiModel });
     } catch (e) {
       sendJson(res, 500, { ok: false, error: e.message });
     }
@@ -728,6 +858,138 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, result);
     } catch (e) {
       sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "GET" && urlPath === "/local/srt_cache") {
+    try {
+      const key = String(urlObj.searchParams.get("key") || "").trim();
+      const entry = getCachedSrtEntry(key);
+      if (!entry) {
+        sendJson(res, 200, { ok: true, hit: false });
+        return;
+      }
+      const readPath = entry.srtPath && fs.existsSync(entry.srtPath) ? entry.srtPath : entry.cacheSrtPath;
+      const text = readPath && fs.existsSync(readPath) ? fs.readFileSync(readPath, "utf8") : "";
+      sendJson(res, 200, {
+        ok: true,
+        hit: Boolean(text.trim()),
+        srtPath: readPath,
+        filename: entry.filename,
+        segmentCount: entry.segmentCount,
+        model: entry.model,
+        audioSource: entry.audioSource,
+        isTimelineExact: entry.isTimelineExact,
+        updatedAt: entry.updatedAt,
+        text,
+      });
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/local/srt_cache/put") {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const timelineKey = String(body.timelineKey || "").replace(/[^a-zA-Z0-9_-]/g, "");
+      const content = String(body.content || "");
+      if (!timelineKey || !content.trim()) {
+        sendJson(res, 400, { ok: false, error: "ต้องระบุ timelineKey และ content" });
+        return;
+      }
+      if (!fs.existsSync(SRT_CACHE_DIR)) fs.mkdirSync(SRT_CACHE_DIR, { recursive: true });
+      const outPath = path.join(SRT_CACHE_DIR, `${timelineKey}.srt`);
+      fs.writeFileSync(outPath, content, "utf8");
+      const entry = putCachedSrtEntry(timelineKey, {
+        srtPath: body.srtPath && fs.existsSync(body.srtPath) ? body.srtPath : outPath,
+        segmentCount: Number(body.segmentCount || 0),
+        model: String(body.model || "Master SRT (Auto-Synced)"),
+        audioSource: String(body.audioSource || "Master SRT Cache (Auto-Synced)"),
+        isTimelineExact: true,
+      });
+      // Also keep cacheSrtPath as primary if no external srtPath was given
+      if (entry && (!body.srtPath || !fs.existsSync(body.srtPath))) {
+        const idx = loadSrtCacheIndex();
+        if (idx[timelineKey]) {
+          idx[timelineKey].srtPath = outPath;
+          saveSrtCacheIndex(idx);
+        }
+      }
+      sendJson(res, 200, { ok: true, timelineKey, srtPath: outPath });
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/local/gemini_srt") {
+    let tmpTlFile = "";
+    try {
+      const body = JSON.parse(await readBody(req));
+      const timelineKey = String(body.timelineKey || "").trim();
+      const forceRefresh = Boolean(body.forceRefresh);
+      const maxSecNum = Number(body.maxSec || 0);
+
+      // Master Transcript Cache hit (only for full-clip requests unless forceRefresh=true)
+      if (timelineKey && !forceRefresh && maxSecNum <= 0) {
+        const cached = getCachedSrtEntry(timelineKey);
+        if (cached) {
+          const readPath = cached.srtPath && fs.existsSync(cached.srtPath) ? cached.srtPath : cached.cacheSrtPath;
+          sendJson(res, 200, {
+            ok: true,
+            fromCache: true,
+            srtPath: readPath,
+            filename: cached.filename,
+            segments: cached.segmentCount,
+            segmentCount: cached.segmentCount,
+            model: cached.model || "gemini-3.5-flash-lite",
+            audioSource: cached.audioSource || "Master SRT Cache",
+            isTimelineExact: cached.isTimelineExact !== false,
+            totalTokens: 0,
+            savedAudioSec: 0,
+            isPartialTest: false,
+            language: "th",
+          });
+          return;
+        }
+      }
+
+      const cfg = loadConfigStore();
+      const apiKey = String(body.apiKey || "").trim() || cfg.geminiApiKey || String(process.env.GEMINI_API_KEY || "").trim();
+      if (body.apiKey && String(body.apiKey).trim() && String(body.apiKey).trim() !== cfg.geminiApiKey) {
+        cfg.geminiApiKey = String(body.apiKey).trim();
+        saveConfigStore(cfg);
+      }
+      if (!apiKey) {
+        sendJson(res, 400, { ok: false, error: "ยังไม่ได้ใส่ Gemini API Key — กรุณาใส่ Key ฟรีจาก Google AI Studio ในหน้าต่างทำซับ SRT ก่อนครับ" });
+        return;
+      }
+      const modelName = String(body.model || cfg.geminiModel || "gemini-3.5-flash-lite").trim();
+      const useClean = body.useStudioClean === false ? "0" : "1";
+      const maxSec = String(maxSecNum);
+      const startSec = String(Number(body.startSec || 0));
+      const speedFactor = String(Number(body.speedFactor || 1.0));
+      if (Array.isArray(body.timelineClips) && body.timelineClips.length > 0) {
+        tmpTlFile = path.join(os.tmpdir(), `agy_tl_srt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.json`);
+        fs.writeFileSync(tmpTlFile, JSON.stringify({ clips: body.timelineClips }), "utf8");
+      }
+      const glossaryHint = collectGlossaryHintString();
+      const result = await runLocalMedia(
+        ["gemini_srt", String(body.mediaPath || ""), modelName, useClean, maxSec, startSec, speedFactor, tmpTlFile],
+        { GEMINI_API_KEY: apiKey, GEMINI_GLOSSARY_HINT: glossaryHint }
+      );
+      if (result && result.ok && timelineKey && maxSecNum <= 0) {
+        putCachedSrtEntry(timelineKey, result);
+      }
+      sendJson(res, 200, result);
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: e.message });
+    } finally {
+      if (tmpTlFile) {
+        try { fs.unlinkSync(tmpTlFile); } catch (_) {}
+      }
     }
     return;
   }

@@ -451,6 +451,97 @@ function quickImportFile(filePath) {
     }
 }
 
+function quickImportAndPlaceSrtOnTimeline(filePath, replaceExisting) {
+    try {
+        var proj = app.project;
+        if (!proj) return JSON.stringify({ ok: false, message: "ยังไม่ได้เปิดโปรเจกต์" });
+        var seq = proj.activeSequence;
+        if (replaceExisting && seq && seq.captionTracks && seq.captionTracks.numTracks > 0) {
+            for (var cti = 0; cti < seq.captionTracks.numTracks; cti++) {
+                var capTr = seq.captionTracks[cti];
+                if (!capTr || !capTr.clips) continue;
+                try { if (capTr.setLocked) capTr.setLocked(0); } catch (eUL) {}
+                for (var cci = capTr.clips.numItems - 1; cci >= 0; cci--) {
+                    try { capTr.clips[cci].remove(false, false); } catch (eRm) {}
+                }
+            }
+        }
+
+        function normP(p) {
+            return String(p || "").replace(/\\/g, "/").toLowerCase();
+        }
+        var targetNorm = normP(filePath);
+
+        // Find or create 04_Subtitles bin
+        var targetBin = null;
+        for (var b = 0; b < proj.rootItem.children.numItems; b++) {
+            var ch = proj.rootItem.children[b];
+            if (ch && ch.type === 2 && String(ch.name) === "04_Subtitles") {
+                targetBin = ch;
+                break;
+            }
+        }
+        if (!targetBin) {
+            try { targetBin = proj.rootItem.createBin("04_Subtitles"); } catch (eBin) { targetBin = proj.rootItem; }
+        }
+
+        function findItem(container, tNorm) {
+            if (!container || !container.children) return null;
+            for (var i = 0; i < container.children.numItems; i++) {
+                var it = container.children[i];
+                if (!it) continue;
+                if (it.type === 2) {
+                    var f = findItem(it, tNorm);
+                    if (f) return f;
+                } else {
+                    try {
+                        var mp = it.getMediaPath ? it.getMediaPath() : "";
+                        if (mp && normP(mp) === tNorm) return it;
+                    } catch (eMp) {}
+                }
+            }
+            return null;
+        }
+
+        var srtItem = findItem(proj.rootItem, targetNorm);
+        if (!srtItem) {
+            proj.importFiles([filePath], true, targetBin, false);
+            srtItem = findItem(targetBin, targetNorm) || findItem(proj.rootItem, targetNorm);
+        } else {
+            try { if (srtItem.refreshMedia) srtItem.refreshMedia(); } catch (eRef) {}
+        }
+
+        if (!srtItem) {
+            return JSON.stringify({ ok: false, placedOnTimeline: false, message: "นำเข้าไฟล์ .srt ไม่สำเร็จ" });
+        }
+
+        var placed = false;
+        var placeErr = "";
+        if (seq && typeof seq.createCaptionTrack === "function") {
+            try {
+                placed = Boolean(seq.createCaptionTrack(srtItem, 0, "Subtitle"));
+            } catch (e1) {
+                placeErr = String(e1);
+                try {
+                    placed = Boolean(seq.createCaptionTrack(srtItem, 0));
+                } catch (e2) {
+                    placeErr = String(e2);
+                }
+            }
+        }
+
+        return JSON.stringify({
+            ok: true,
+            placedOnTimeline: placed,
+            message: placed
+                ? "นำเข้าและวาง Caption Track บน Timeline ที่ 00:00:00 เรียบร้อย!"
+                : ("นำเข้า Bin 04_Subtitles แล้ว (วาง Caption Track อัตโนมัติไม่สำเร็จ" + (placeErr ? ": " + placeErr : "") + " — ลากไฟล์ลง Timeline ที่ 00:00:00 ได้เลย)")
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, placedOnTimeline: false, message: "วางซับบน Timeline ไม่สำเร็จ: " + String(err) });
+    }
+}
+
 function quickCleanAudioOnTimeline(amountPct) {
     try {
         var proj = app.project;
@@ -1822,6 +1913,54 @@ function quickMarkRepeatedTakes(payloadJson) {
     }
 }
 
+function quickMarkFillers(payloadJson) {
+    try {
+        var proj = app.project;
+        if (!proj || !proj.activeSequence) {
+            return JSON.stringify({ ok: false, message: "กรุณาเปิด Sequence ก่อน" });
+        }
+        var data = JSON.parse(payloadJson);
+        var items = data.items || [];
+        var seq = proj.activeSequence;
+        var maxMarkers = 200;
+        var limit = Math.min(items.length, maxMarkers);
+        var added = 0;
+
+        function shortSnippet(s) {
+            var clean = String(s || "").replace(/\s+/g, " ");
+            return clean.length > 32 ? clean.substring(0, 32) + "..." : clean;
+        }
+
+        for (var i = 0; i < limit; i++) {
+            var it = items[i];
+            var st = Math.max(0, Number(it.startSec || 0));
+            var en = Math.max(st, Number(it.endSec || st));
+            var w = String(it.word || "เอ่อ/อ่า");
+            try {
+                var mk = seq.markers.createMarker(st);
+                mk.name = "[เอ่อ/อ่า] " + w + (it.cuttable ? "" : " (กลางประโยค)");
+                mk.comments =
+                    shortSnippet(it.text) +
+                    "\n(" + st.toFixed(1) + "s - " + en.toFixed(1) + "s)" +
+                    (it.cuttable ? " [ตัดช่วงนี้ได้]" : " [อยู่กลางประโยค - แนะนำลบเฉพาะข้อความซับ]");
+                if (en > st + 0.05) {
+                    try { mk.end = en; } catch (eEnd) {}
+                }
+                try { mk.setColorByIndex(3); } catch (ce) {} // Orange
+                added++;
+            } catch (me) {}
+        }
+        var capNote = items.length > maxMarkers ? "\n*(จำกัดปักสูงสุด " + maxMarkers + " จุดแรกเพื่อไม่ให้ Premiere หน่วง)*" : "";
+        return JSON.stringify({
+            ok: true,
+            added: added,
+            message: "🟠 ปัก Marker สีส้มชี้จุดคำว่า เอ่อ/อ่า บน Timeline แล้ว **" + added + " จุด**!" + capNote
+        });
+    } catch (err) {
+        return JSON.stringify({ ok: false, message: "ปัก Marker เอ่อ/อ่า ไม่สำเร็จ: " + String(err) });
+    }
+}
+
 function quickRippleCutTimelineRanges(payloadJson) {
     try {
         var proj = app.project;
@@ -1837,9 +1976,30 @@ function quickRippleCutTimelineRanges(payloadJson) {
 
         var data = JSON.parse(payloadJson);
         var raw = data.ranges || [];
+        var itemLabel = String(data.label || "เทคพูดซ้ำ");
+        var clearExistingCaptions = (data.clearExistingCaptions !== false);
         if (!raw.length) {
-            return JSON.stringify({ ok: true, removedCount: 0, savedSec: 0, message: "ไม่มีช่วงที่จะตัดออก" });
+            return JSON.stringify({ ok: true, removedCount: 0, savedSec: 0, cutRanges: [], hadCaptions: false, message: "ไม่มีช่วงที่จะตัดออก" });
         }
+
+        // Guard: Active Caption/Subtitle tracks block Premiere's Ripple Delete and cause gaps/desync.
+        try {
+            if (seq.captionTracks && seq.captionTracks.numTracks > 0) {
+                for (var cti = 0; cti < seq.captionTracks.numTracks; cti++) {
+                    var ct = seq.captionTracks[cti];
+                    if (ct && ct.clips && ct.clips.numItems > 0) {
+                        return JSON.stringify({
+                            ok: false,
+                            blockedByCaptions: true,
+                            message:
+                                "⚠️ พบแทร็กซับ (C1 / Subtitle) วางค้างอยู่บน Timeline ซึ่งจะบล็อกการดึงคลิปชิดของ Premiere Pro!\n\n" +
+                                "👉 **วิธีแก้ใน 1 คลิก:** คลิกขวาที่หัวแทร็ก **C1 (Subtitle)** → เลือก **Delete Track** แล้วกดตัดใหม่อีกครั้งครับ\n" +
+                                "*(หลังตัดเสร็จ กด `💬 ทำซับ SRT` เพื่อวางซับฉบับสะอาดที่ซิงก์เวลาแล้วได้ทันที 0 Token)*"
+                        });
+                    }
+                }
+            }
+        } catch (eCap) {}
 
         // Normalize and merge overlapping ranges, then sort descending (right-to-left)
         var sorted = [];
@@ -1872,53 +2032,64 @@ function quickRippleCutTimelineRanges(payloadJson) {
             return tm.getFormatted(frameRate, displayFormat);
         }
 
-        function removeSliceOnTrack(track, mid, expectedDur) {
-            if (!track) return 0;
-            try { if (track.isLocked && track.isLocked()) return 0; } catch (e) {}
+        function removeSliceRipple(track, mid, expectedDur) {
+            if (!track) return null;
+            try { if (track.isLocked && track.isLocked()) return null; } catch (e) {}
             for (var ci = track.clips.numItems - 1; ci >= 0; ci--) {
                 var cl = track.clips[ci];
                 var cs = cl.start.seconds;
                 var ce = cl.end.seconds;
                 if (mid >= cs && mid <= ce) {
                     var cd = ce - cs;
-                    if (cd <= expectedDur + 0.5) {
+                    if (cd <= expectedDur + 0.45) {
                         cl.remove(true, true);
-                        return cd;
+                        return { start: cs, end: ce, dur: cd };
                     }
                     break;
                 }
             }
-            return 0;
+            return null;
         }
 
         var vTrack = seq.videoTracks.numTracks > 0 ? seq.videoTracks[0] : null;
         var aTrack = seq.audioTracks.numTracks > 0 ? seq.audioTracks[0] : null;
         var removed = 0;
         var savedSec = 0;
+        var cutRanges = [];
 
+        // Right-to-left native Ripple Delete (linked V1+A1 delete & ripple atomically -> 0 gaps, 0 desync)
         for (var k = 0; k < merged.length; k++) {
             var r = merged[k];
             var dur = r.end - r.start;
             qeSeq.razor(secToTC(r.end));
             qeSeq.razor(secToTC(r.start));
             var mid = (r.start + r.end) / 2.0;
-            var dv = removeSliceOnTrack(vTrack, mid, dur);
-            var da = removeSliceOnTrack(aTrack, mid, dur);
-            if (dv > 0 || da > 0) {
+            var rv = removeSliceRipple(vTrack, mid, dur);
+            // If V1+A1 were linked, V1 ripple already removed A1; only remove A1/A2 if still present at mid
+            var ra = removeSliceRipple(aTrack, mid, dur);
+            for (var ai = 1; ai < seq.audioTracks.numTracks; ai++) {
+                try { removeSliceRipple(seq.audioTracks[ai], mid, dur); } catch (ae) {}
+            }
+            var refCut = rv || ra;
+            if (refCut) {
                 removed++;
-                savedSec += (dv > 0 ? dv : da);
+                savedSec += refCut.dur;
+                cutRanges.push({ startSec: refCut.start, endSec: refCut.end });
             }
         }
 
+        cutRanges.sort(function(a, b) { return a.startSec - b.startSec; });
         savedSec = Math.round(savedSec * 100) / 100;
         return JSON.stringify({
             ok: true,
             removedCount: removed,
             savedSec: savedSec,
-            message: "✂️ ตัดเทคพูดซ้ำและดึงชิดเรียบร้อย **" + removed + " ช่วง** (สั้นลง **" + savedSec + " วิ**)\n*(กด Ctrl+Z ย้อนกลับได้ทันที)*"
+            cutRanges: cutRanges,
+            hadCaptions: false,
+            message: "✂️ ตัด" + itemLabel + "และดึงชิดเรียบร้อย **" + removed + " ช่วง** (สั้นลง **" + savedSec + " วิ**)\n*(กด Ctrl+Z ย้อนกลับได้ทันที)*"
         });
     } catch (err) {
-        return JSON.stringify({ ok: false, message: "ตัดเทคซ้ำไม่สำเร็จ: " + String(err) });
+        return JSON.stringify({ ok: false, message: "ตัดช่วงบน Timeline ไม่สำเร็จ: " + String(err) });
     }
 }
 

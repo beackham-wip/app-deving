@@ -93,9 +93,22 @@
   const audioCeilingInput = document.getElementById("audioCeilingInput");
   const runAudioCeilingBtn = document.getElementById("runAudioCeilingBtn");
   const cleanAudioDrawer = document.getElementById("cleanAudioDrawer");
+  const cleanAudioToggleBtn = document.getElementById("cleanAudioToggleBtn");
   const cleanAudioCloseBtn = document.getElementById("cleanAudioCloseBtn");
   const cleanAudioModeHint = document.getElementById("cleanAudioModeHint");
   const runCleanAudioBtn = document.getElementById("runCleanAudioBtn");
+  const srtDrawer = document.getElementById("srtDrawer");
+  const srtToggleBtn = document.getElementById("srtToggleBtn");
+  const srtCloseBtn = document.getElementById("srtCloseBtn");
+  const srtGeminiOpts = document.getElementById("srtGeminiOpts");
+  const srtGeminiKeyStatus = document.getElementById("srtGeminiKeyStatus");
+  const srtGeminiKeyInput = document.getElementById("srtGeminiKeyInput");
+  const srtGetKeyBtn = document.getElementById("srtGetKeyBtn");
+  const srtUseStudioClean = document.getElementById("srtUseStudioClean");
+  const srtEcoSpeed = document.getElementById("srtEcoSpeed");
+  const srtForceRefresh = document.getElementById("srtForceRefresh");
+  const srtDrawerHint = document.getElementById("srtDrawerHint");
+  const runSrtBtn = document.getElementById("runSrtBtn");
   const toolkitResultToggleBtn = document.getElementById("toolkitResultToggleBtn");
   const toolkitResultClearBtn = document.getElementById("toolkitResultClearBtn");
   const setAutoBackup = document.getElementById("setAutoBackup");
@@ -733,7 +746,7 @@
       return { type: "local", action: "localVadCut", label: "ตัดเสียงแทรก (Silero VAD)" };
     }
     if (/^(ตัดเอ่อ|ตัดเอ่ออ่า|ตัดเอ่อ\/อ่า|ตัดคำฟุ่มเฟือย|cut\s*fillers|fillers)$/.test(t)) {
-      return { type: "local", action: "localFillers", label: "ตัดเอ่อ/อ่า (Whisper Local)" };
+      return { type: "local", action: "localFillers", label: "ตัดเอ่อ/อ่า (Master SRT)" };
     }
     if (/^(คลีนเสียง|ลดเสียงรบกวน|ล้างเสียง|denoise|clean\s*audio)$/.test(t)) {
       return { type: "jsx", fn: "quickCleanAudioOnTimeline", label: "คลีนเสียงบน Timeline (DeNoise)" };
@@ -1208,6 +1221,11 @@
         }
         msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Dead Air Check)`, true);
       } else if (action === "localSrt") {
+        let seqCtx = null;
+        try {
+          const parsedCtx = await evalExtendScriptJson("quickGetSequenceSplitContext()");
+          if (parsedCtx && parsedCtx.ok) seqCtx = parsedCtx;
+        } catch (_) {}
         msgUI.addTool(`Whisper Local ถอดเสียง: ${clipInfo.clipName}`);
         msgUI.startProgress(`กำลังถอดเสียงทำซับ: ${clipInfo.clipName}`, { pollLocal: true });
         const res = await fetch(`${BRIDGE_URL}/local/srt`, {
@@ -1220,16 +1238,71 @@
           msgUI.setError(data.error || "ถอดเสียงไม่สำเร็จ");
           return;
         }
-        msgUI.updateProgress("กำลัง Import ไฟล์ .srt เข้า Premiere Pro...", 98);
-        msgUI.addTool("Import ไฟล์ .srt เข้า Premiere Pro");
-        await evalExtendScript(`quickImportFile(${JSON.stringify(data.srtPath)})`);
+        const placedInfo = await remapAndPlaceSrtOnTimeline(data.srtPath, seqCtx, msgUI);
         const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
         msgUI.appendToken(
           `สร้างซับจากคลิป \`${clipInfo.clipName}\` เสร็จแล้ว!\n` +
-          `ได้ทั้งหมด **${data.segmentCount} บรรทัด** และ Import เข้า Project Panel แล้ว\n` +
-          `ไฟล์: \`${data.srtPath}\``
+          `• **จำนวนบรรทัด:** ${placedInfo.cueCount || data.segmentCount} บรรทัด${placedInfo.remapped ? " *(แปลงเวลาให้ตรง Timeline ที่ตัดแล้วอัตโนมัติ)*" : ""}\n` +
+          `• **สถานะบน Timeline:** ${placedInfo.placeMessage}\n` +
+          `• ไฟล์: \`${placedInfo.finalSrtPath}\``
         );
         msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Faster-Whisper Local)`, true);
+      } else if (action === "localGeminiSrt") {
+        const opts = extraArg || {};
+        const useClean = opts.useStudioClean !== false;
+        const maxSec = Number(opts.maxSec || 0);
+        const speedFactor = Number(opts.speedFactor || 1.0);
+        const forceRefresh = Boolean(opts.forceRefresh);
+        let seqCtx = null;
+        try {
+          const parsedCtx = await evalExtendScriptJson("quickGetSequenceSplitContext()");
+          if (parsedCtx && parsedCtx.ok) seqCtx = parsedCtx;
+        } catch (_) {}
+        const timelineClips = seqCtx && Array.isArray(seqCtx.clips) && seqCtx.clips.length > 0 ? seqCtx.clips : [];
+        const timelineKey = computeTimelineSrtKey(seqCtx, clipInfo.mediaPath);
+        const rangeText = maxSec > 0 ? `ทดสอบ ${Math.round(maxSec / 60)} นาทีแรก` : "ทั้งคลิป";
+        const speedNote = speedFactor > 1.01 ? ` • ${speedFactor}x` : "";
+        msgUI.addTool(`Gemini Audio ถอดเสียง (${rangeText}${useClean ? " • คลีน Studio" : ""}${speedNote}): ${clipInfo.clipName}`);
+        msgUI.startProgress(
+          forceRefresh ? `กำลังถอดเสียงใหม่ด้วย Gemini Audio (${rangeText})...` : `กำลังเช็ก Master SRT Cache / ถอดเสียง (${rangeText})...`,
+          { pollLocal: true }
+        );
+        const res = await fetch(`${BRIDGE_URL}/local/gemini_srt`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mediaPath: clipInfo.mediaPath,
+            apiKey: opts.apiKey || "",
+            useStudioClean: useClean,
+            maxSec,
+            speedFactor,
+            timelineClips,
+            timelineKey,
+            forceRefresh,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          msgUI.setError(data.error || "ถอดเสียงด้วย Gemini Audio ไม่สำเร็จ");
+          return;
+        }
+        // When built from Timeline-Exact audio, timestamps are already 1:1 with Timeline (skip redundant JS remap)
+        const placedInfo = await remapAndPlaceSrtOnTimeline(data.srtPath, data.isTimelineExact ? null : seqCtx, msgUI);
+        const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
+        const savedNote = data.savedAudioSec > 5 ? ` *(ข้ามช่วงที่ตัดทิ้งไป ${Math.round(data.savedAudioSec)} วิ)*` : "";
+        const tokNote = data.fromCache
+          ? " • **ใช้จาก Master Cache (0 Token!)**"
+          : (data.totalTokens > 0 ? ` • ใช้ไป **${Number(data.totalTokens).toLocaleString()} Gemini tokens**` : "");
+        msgUI.appendToken(
+          (data.fromCache
+            ? `⚡ ดึงซับที่แคชไว้แล้ว (**0 Token**) ขึ้น Timeline ให้ทันที!\n`
+            : `✨ สร้างซับด้วย **Gemini Audio (${data.model})** เสร็จแล้ว!\n`) +
+          `• **จำนวนบรรทัด:** ${placedInfo.cueCount || data.segmentCount} บรรทัด (${data.isPartialTest ? `ทดสอบ ${data.testedDurationSec} วิ` : "ทั้งคลิป"})${tokNote}\n` +
+          `• **แหล่งเสียง:** ${data.audioSource || (useClean ? "Studio Clean" : "ต้นฉบับ")}${savedNote}\n` +
+          `• **บน Timeline:** ${placedInfo.placeMessage}\n` +
+          `• ไฟล์: \`${placedInfo.finalSrtPath}\``
+        );
+        msgUI.setMeta(data.fromCache ? `⚡ 0 Token • ${elapsed}s (Master SRT Cache)` : `✨ Gemini Audio • ${elapsed}s (${data.model})`, true);
       } else if (action === "localJumpcut") {
         msgUI.addTool("อ่านรายการคลิปบน Timeline...");
         const listRaw = await evalExtendScript("quickGetTargetClipsMedia()");
@@ -1356,77 +1429,157 @@
         attachRestoreBackupButton(msgUI, backupInfo);
         msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Silero VAD Local)`, true);
       } else if (action === "localFillers") {
-        msgUI.addTool("อ่านรายการคลิปบน Timeline...");
-        const listRaw = await evalExtendScript("quickGetTargetClipsMedia()");
-        const listInfo = JSON.parse(listRaw || "{}");
-        if (!listInfo.ok || !Array.isArray(listInfo.clips) || listInfo.clips.length === 0) {
-          msgUI.setError(listInfo.message || "ไม่พบคลิปใน Sequence");
+        msgUI.addTool("ตรวจสอบ Master SRT Cache สำหรับ Timeline ปัจจุบัน...");
+        const seqCtx = await evalExtendScriptJson("quickGetSequenceSplitContext()");
+        if (!seqCtx || !seqCtx.ok) {
+          msgUI.setError((seqCtx && seqCtx.message) || "กรุณาเปิด Sequence ที่มีคลิปบน Timeline ก่อนครับ");
           return;
         }
-        const clips = listInfo.clips;
-        const backupInfo = await createAutoBackupIfEnabled(msgUI, "Fillers");
-        const fillerCache = new Map();
-        let totalRemoved = 0;
-        let totalSavedSec = 0;
-        const foundWords = {};
-
-        msgUI.addTool(`Whisper GPU ตรวจคำว่า "เอ่อ/อ่า/อืม" (${clips.length} คลิป)...`);
-        msgUI.startProgress(`กำลังตรวจคำฟุ่มเฟือย (0/${clips.length} คลิป)`, { percent: 0, pollLocal: true });
-        const countedMedia = new Set();
-        for (let ci = 0; ci < clips.length; ci++) {
-          const c = clips[ci];
-          msgUI.updateProgress(`ตรวจคำฟุ่มเฟือยคลิป ${ci + 1}/${clips.length}`, Math.round((ci / clips.length) * 100));
-          let fData = fillerCache.get(c.mediaPath);
-          if (!fData) {
-            const res = await fetch(`${BRIDGE_URL}/local/fillers`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ mediaPath: c.mediaPath, language: "th", fillerWords: getEditSettings().fillerWords }),
-            });
-            fData = await res.json();
-            fillerCache.set(c.mediaPath, fData);
-          }
-          if (!fData || !fData.ok) {
-            msgUI.setError((fData && fData.error) || "Whisper ตรวจคำฟุ่มเฟือยไม่สำเร็จ");
-            return;
-          }
-          if (!fData.ranges || fData.ranges.length === 0) continue;
-
-          if (fData.wordCounts && !countedMedia.has(c.mediaPath)) {
-            countedMedia.add(c.mediaPath);
-            for (const [w, cnt] of Object.entries(fData.wordCounts)) {
-              foundWords[w] = (foundWords[w] || 0) + cnt;
-            }
-          }
-          const payload = JSON.stringify({
-            ranges: fData.ranges,
-            timelineStartSec: c.timelineStartSec,
-            timelineEndSec: c.timelineEndSec,
-            sourceInSec: c.sourceInSec,
-            trackType: c.trackType,
-            trackIndex: c.trackIndex,
-            padSec: 0.02,
-            minCutSec: 0.10,
-          });
-          const cutRaw = await evalExtendScript(`quickRippleCutSilenceOnTimeline(${JSON.stringify(payload)})`);
-          const cutRes = JSON.parse(cutRaw || "{}");
-          if (cutRes.ok) {
-            totalRemoved += cutRes.removedCount || 0;
-            totalSavedSec += cutRes.savedSec || 0;
-          }
+        const master = await ensureMasterTimelineSrt({ seqCtx, msgUI, autoGenerate: true });
+        if (!master || !Array.isArray(master.cues) || master.cues.length === 0) {
+          msgUI.setError(
+            "ยังไม่พบซับและไม่สามารถสร้าง Master SRT อัตโนมัติได้ — กรุณาใส่ **Gemini API Key** (ฟรี) ที่ปุ่ม `💬 ทำซับ SRT` ครั้งเดียวก่อนครับ"
+          );
+          return;
         }
+
+        const fillerWords = getEditSettings().fillerWords;
+        const scan = scanFillersFromSrtCues(master.cues, fillerWords);
         const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
-        totalSavedSec = Math.round(totalSavedSec * 100) / 100;
-        const summaryWords = Object.entries(foundWords).map(([w, cnt]) => `"${w}" (${cnt})`).join(", ");
+        const cacheTag = master.fromCache ? "Master SRT Cache • 0 Token" : master.label;
+
+        if (scan.items.length === 0) {
+          msgUI.appendToken(
+            `✅ สแกนคำฟุ่มเฟือยจาก **${master.label}** (${master.cues.length} บรรทัด) เรียบร้อย — **ไม่พบคำว่า เอ่อ/อ่า/อืม ในคลังคำที่ตั้งไว้ครับ!**\n` +
+            `*(ตั้งค่าคำที่ต้องการตัดเพิ่มได้ที่ปุ่ม ⚙️ มุมขวาบน)*`
+          );
+          msgUI.setMeta(`⚡ ${cacheTag} • ${elapsed}s`, true);
+          return;
+        }
+
+        const summaryWords = Object.entries(scan.wordCounts)
+          .sort((a, b) => b[1] - a[1])
+          .map(([w, cnt]) => `"${w}" (${cnt})`)
+          .join(", ");
+        const previewLines = scan.items.slice(0, 14).map((it) => {
+          const badge = it.cuttable ? "✂️ ตัดคลิปได้" : "🧹 ลบเฉพาะซับ";
+          return `• \`${formatClock(it.startSec)}\` [${badge}] **${it.word}** — ${it.text.slice(0, 65)}`;
+        });
+
         msgUI.appendToken(
-          `ตัดคำฟุ่มเฟือย (${listInfo.scopeLabel}) เสร็จแล้ว!\n` +
-          `ตัดและดึงชิดทั้งภาพ+เสียงรวม **${totalRemoved} จุด** (สั้นลง **${totalSavedSec} วินาที**)` +
-          (summaryWords ? `\nคำที่พบ: ${summaryWords}` : "\nไม่พบคำว่า เอ่อ/อ่า/อืม ในช่วงคลิปนี้ครับ")
+          `🗣️ **พบคำฟุ่มเฟือยทั้งหมด ${scan.totalMatches} คำ** (${scan.items.length} บรรทัด จาก \`${master.label}\`)\n` +
+          `• คำที่พบ: ${summaryWords}\n` +
+          `• ✂️ **ตัดออกจากคลิปได้ปลอดภัย** (คำเดี่ยว/หัว-ท้ายประโยค): **${scan.cuttableRanges.length} ช่วง** (~${scan.estSavedSec} วิ)\n` +
+          `• 🧹 **อยู่กลางประโยค** (แนะนำลบเฉพาะข้อความซับเพื่อไม่ให้เสียงพูดแหว่ง): **${scan.midSentenceCount} บรรทัด**\n\n` +
+          previewLines.join("\n") +
+          (scan.items.length > 14 ? `\n*(...และอีก ${scan.items.length - 14} จุด)*` : "") +
+          `\n\nเลือกจัดการได้เลย *(ระบบจะอัปเดต Master SRT Cache ให้ตรงอัตโนมัติ)*:`
         );
-        attachRestoreBackupButton(msgUI, backupInfo);
-        msgUI.setMeta(`⚡ 0 Token • ${elapsed}s (Whisper Local)`, true);
+
+        msgUI.addActionButton(`🟠 ปัก Marker สีส้มให้ตรวจก่อน (${scan.items.length} จุด)`, async (btn) => {
+          btn.disabled = true;
+          const mUI = createAssistantMessage();
+          const res = await evalExtendScriptJson(
+            `quickMarkFillers(${JSON.stringify(JSON.stringify({ items: scan.items }))})`
+          );
+          if (res && res.ok) {
+            mUI.appendToken(res.message);
+            mUI.setMeta("⚡ 0 Token (Mark Fillers)", true);
+            btn.textContent = "✅ ปัก Marker สีส้มแล้ว";
+          } else {
+            mUI.setError((res && res.message) || "ปัก Marker ไม่สำเร็จ");
+            btn.disabled = false;
+          }
+        });
+
+        if (scan.cuttableRanges.length > 0) {
+          msgUI.addActionButton(
+            `✂️ ตัดช่วงเอ่อ/อ่าทิ้ง (${scan.cuttableRanges.length} ช่วง • -${scan.estSavedSec} วิ) + ซิงก์ซับ`,
+            async (btn) => {
+              btn.disabled = true;
+              btn.textContent = "⏳ กำลังตัดเอ่อ/อ่า + ซิงก์ซับ...";
+              const mUI = createAssistantMessage();
+              const backupInfo = await createAutoBackupIfEnabled(mUI, "Fillers");
+              const res = await evalExtendScriptJson(
+                `quickRippleCutTimelineRanges(${JSON.stringify(
+                  JSON.stringify({ ranges: scan.cuttableRanges, label: "คำว่า เอ่อ/อ่า" })
+                )})`
+              );
+              if (res && res.ok) {
+                const syncedCues = rippleShiftSrtCues(
+                  master.cues,
+                  res.cutRanges && res.cutRanges.length ? res.cutRanges : scan.cuttableRanges,
+                  scan.fillerRegex
+                );
+                const syncRes = await syncMasterSrtCacheForCurrentTimeline(syncedCues, {
+                  label: "Master SRT (หลังตัดเอ่อ/อ่า)",
+                });
+                let syncNote = syncRes && syncRes.ok
+                  ? `\n• 🔄 **ซิงก์ Master SRT Cache เรียบร้อย** (เหลือ ${syncedCues.length} บรรทัด ไร้คำเอ่อ/อ่า • กดทำซับต่อได้ทันที 0 Token!)`
+                  : "";
+                if (res.hadCaptions && syncRes && syncRes.ok && syncRes.srtPath) {
+                  const placed = await evalExtendScriptJson(
+                    `quickImportAndPlaceSrtOnTimeline(${JSON.stringify(syncRes.srtPath)}, true)`
+                  );
+                  if (placed && placed.ok && placed.placedOnTimeline) {
+                    syncNote += `\n• 💬 **อัปเดตแทร็กซับบน Timeline ให้ใหม่แล้ว** (ไร้คำเอ่อ/อ่า & ตรงเวลาเป๊ะ!)`;
+                  }
+                }
+                mUI.appendToken(res.message + syncNote);
+                attachRestoreBackupButton(mUI, backupInfo);
+                mUI.setMeta("⚡ 0 Token (Cut Fillers + Sync SRT)", true);
+                btn.textContent = "✅ ตัดเอ่อ/อ่า + ซิงก์ซับแล้ว";
+                refreshPremiereContext();
+              } else {
+                mUI.setError((res && res.message) || "ตัดคำฟุ่มเฟือยไม่สำเร็จ");
+                btn.disabled = false;
+                btn.textContent = "✂️ ลองตัดเอ่อ/อ่าอีกครั้ง";
+              }
+            }
+          );
+        }
+
+        msgUI.addActionButton(`🧹 ลบคำเอ่อ/อ่าออกจากข้อความซับอย่างเดียว (ไม่ตัดคลิป)`, async (btn) => {
+          btn.disabled = true;
+          btn.textContent = "⏳ กำลังล้างคำเอ่อ/อ่าในซับ...";
+          const mUI = createAssistantMessage();
+          const cleanedCues = rippleShiftSrtCues(master.cues, [], scan.fillerRegex);
+          const syncRes = await syncMasterSrtCacheForCurrentTimeline(cleanedCues, {
+            label: "Master SRT (ล้างคำเอ่อ/อ่าแล้ว)",
+          });
+          if (syncRes && syncRes.ok) {
+            mUI.appendToken(
+              `🧹 **ลบคำว่า เอ่อ/อ่า ออกจาก Master SRT Cache เรียบร้อย!** (ไม่ได้ตัดคลิป)\n` +
+              `• ซับพร้อมใช้งาน: **${cleanedCues.length} บรรทัด** (คง Timestamp เดิม 100%)\n` +
+              `• กด \`💬 ทำซับ SRT\` เพื่อวางซับสะอาดๆ ลง Timeline ได้ทันที (**0 Token**)`
+            );
+            if (syncRes.srtPath) {
+              mUI.addActionButton("💬 วาง/อัปเดตแทร็กซับบน Timeline ทันที (0 Token)", async (pBtn) => {
+                pBtn.disabled = true;
+                pBtn.textContent = "⏳ กำลังอัปเดตแทร็กซับ...";
+                const placed = await evalExtendScriptJson(
+                  `quickImportAndPlaceSrtOnTimeline(${JSON.stringify(syncRes.srtPath)}, true)`
+                );
+                if (placed && placed.ok && placed.placedOnTimeline) {
+                  pBtn.textContent = "✅ อัปเดตแทร็กซับบน Timeline แล้ว";
+                } else {
+                  pBtn.textContent = "⚠️ วางไม่สำเร็จ (ลองกดทำซับ SRT)";
+                  pBtn.disabled = false;
+                }
+              });
+            }
+            mUI.setMeta("⚡ 0 Token (Clean Subtitle Fillers)", true);
+            btn.textContent = "✅ ล้างคำในซับแล้ว";
+          } else {
+            mUI.setError((syncRes && syncRes.error) || "อัปเดต Master SRT Cache ไม่สำเร็จ");
+            btn.disabled = false;
+            btn.textContent = "🧹 ลองล้างคำในซับอีกครั้ง";
+          }
+        });
+
+        msgUI.setMeta(`⚡ ${cacheTag} • ${elapsed}s (Filler Scanner)`, true);
       } else if (action === "localCleanAudio") {
-        const strength = (opts && opts.strength) || "medium";
+        const strength = (extraArg && extraArg.strength) || "medium";
         const strLabel = strength === "heavy" ? "หนัก" : strength === "light" ? "เบา" : "กลาง";
         msgUI.addTool(`ล้างเสียงระดับ Studio (${strLabel}): ${clipInfo.clipName}`);
         msgUI.startProgress(`กำลังล้างเสียง Studio (${strLabel}): ${clipInfo.clipName}`, { pollLocal: true });
@@ -1827,6 +1980,403 @@
     return { cues, maxSec };
   }
 
+  function computeTimelineSrtKey(seqCtx, fallbackMediaPath) {
+    const mp = String((seqCtx && seqCtx.primaryMediaPath) || fallbackMediaPath || "").toLowerCase();
+    const clips = (seqCtx && Array.isArray(seqCtx.clips)) ? seqCtx.clips : [];
+    const total10 = Math.round(Number((seqCtx && seqCtx.totalDurationSec) || 0) * 10);
+    const firstSig = clips.length ? `${Math.round(clips[0].sourceInSec * 10)}_${Math.round(clips[0].sourceOutSec * 10)}` : "0";
+    const lastSig = clips.length ? `${Math.round(clips[clips.length - 1].sourceInSec * 10)}_${Math.round(clips[clips.length - 1].sourceOutSec * 10)}` : "0";
+    const raw = `${mp}|${clips.length}|${total10}|${firstSig}|${lastSig}`;
+    // 32-bit FNV-1a hash
+    let h = 2166136261;
+    for (let i = 0; i < raw.length; i++) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return `tl_${(h >>> 0).toString(16)}`;
+  }
+
+  async function ensureMasterTimelineSrt({ seqCtx = null, msgUI = null, statusEl = null, autoGenerate = true } = {}) {
+    if (!window.__adobe_cep__) return null;
+    try {
+      let ctx = seqCtx;
+      if (!ctx) {
+        const parsedCtx = await evalExtendScriptJson("quickGetSequenceSplitContext()");
+        if (parsedCtx && parsedCtx.ok) ctx = parsedCtx;
+      }
+      const clipInfo = await evalExtendScriptJson("quickGetTargetClipMedia()");
+      const mediaPath = (ctx && ctx.primaryMediaPath) || (clipInfo && clipInfo.mediaPath) || "";
+      const timelineKey = computeTimelineSrtKey(ctx, mediaPath);
+
+      // 1) Check Master SRT Cache first (instant 0 Token hit!)
+      try {
+        const cRes = await fetch(`${BRIDGE_URL}/local/srt_cache?key=${encodeURIComponent(timelineKey)}`);
+        const cData = await cRes.json();
+        if (cData && cData.ok && cData.hit && cData.text) {
+          const parsed = parseSrtCues(cData.text);
+          if (parsed.cues.length > 0) {
+            return {
+              cues: parsed.cues,
+              rawMaxSec: parsed.maxSec,
+              text: cData.text,
+              srtPath: cData.srtPath,
+              filename: cData.filename || "cached.srt",
+              label: "Master SRT Cache (0 Token)",
+              isTimelineExact: cData.isTimelineExact !== false,
+              fromCache: true,
+            };
+          }
+        }
+      } catch (_) {}
+
+      // 2) Check existing Timeline Caption Track or Project Panel .srt
+      const capData = await evalExtendScriptJson("quickReadTimelineCaptions()");
+      if (capData && capData.ok && capData.source === "caption_track" && capData.cues.length > 0) {
+        const srtText = capData.cues
+          .map((c, idx) => `${idx + 1}\n${formatSecToSrtTime(c.startSec)} --> ${formatSecToSrtTime(c.endSec)}\n${c.text}\n`)
+          .join("\n");
+        return {
+          cues: capData.cues,
+          rawMaxSec: capData.cues[capData.cues.length - 1].endSec || 0,
+          text: srtText,
+          srtPath: "",
+          filename: "Caption Track.srt",
+          label: "Caption Track บน Timeline",
+          isTimelineExact: true,
+          fromCache: false,
+        };
+      }
+      if (capData && capData.ok && capData.projectSrtPath) {
+        const r = await fetch(`${BRIDGE_URL}/local/read_text`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filePath: capData.projectSrtPath }),
+        });
+        const fData = await r.json();
+        if (fData && fData.ok && fData.text) {
+          const parsed = parseSrtCues(fData.text);
+          if (parsed.cues.length > 0) {
+            return {
+              cues: parsed.cues,
+              rawMaxSec: parsed.maxSec,
+              text: fData.text,
+              srtPath: capData.projectSrtPath,
+              filename: fData.filename,
+              label: `${fData.filename} (Project Panel)`,
+              isTimelineExact: /_timeline/i.test(fData.filename || ""),
+              fromCache: false,
+            };
+          }
+        }
+      }
+
+      // 3) Auto-generate silently via Gemini Audio & store in Master Cache (DO NOT place on Timeline!)
+      if (!autoGenerate || !mediaPath) return null;
+      const cfgRes = await fetch(`${BRIDGE_URL}/config/gemini`);
+      const cfgData = await cfgRes.json();
+      if (!cfgData || !cfgData.hasGeminiKey) return null;
+
+      if (statusEl) statusEl.textContent = "⏳ ยังไม่มีซับ — กำลังสร้าง Master SRT อัตโนมัติ (ไม่วางบน Timeline)...";
+      if (msgUI) {
+        msgUI.addTool("ยังไม่มีซับสำหรับ Timeline นี้ → สร้าง Master SRT อัตโนมัติเก็บไว้ในแคช (ไม่วางลง Timeline)");
+        msgUI.startProgress("กำลังสร้าง Master SRT เก็บแคช (ใช้ต่อได้ทุกฟีเจอร์)...", { pollLocal: true });
+      }
+      const timelineClips = ctx && Array.isArray(ctx.clips) ? ctx.clips : [];
+      const gRes = await fetch(`${BRIDGE_URL}/local/gemini_srt`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaPath,
+          useStudioClean: true,
+          maxSec: 0,
+          speedFactor: 1.0,
+          timelineClips,
+          timelineKey,
+        }),
+      });
+      const gData = await gRes.json();
+      if (!gData || !gData.ok || !gData.srtPath) return null;
+      const rTxt = await fetch(`${BRIDGE_URL}/local/read_text`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filePath: gData.srtPath }),
+      });
+      const tData = await rTxt.json();
+      if (!tData || !tData.ok || !tData.text) return null;
+      const parsed = parseSrtCues(tData.text);
+      return {
+        cues: parsed.cues,
+        rawMaxSec: parsed.maxSec,
+        text: tData.text,
+        srtPath: gData.srtPath,
+        filename: gData.filename || "master.srt",
+        label: "สร้างซับอัตโนมัติ (แคชเก็บไว้แล้ว)",
+        isTimelineExact: gData.isTimelineExact !== false,
+        fromCache: false,
+        autoGenerated: true,
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function formatSecToSrtTime(sec) {
+    const msTotal = Math.max(0, Math.round(Number(sec || 0) * 1000));
+    const h = Math.floor(msTotal / 3600000);
+    const m = Math.floor((msTotal % 3600000) / 60000);
+    const s = Math.floor((msTotal % 60000) / 1000);
+    const ms = msTotal % 1000;
+    const pad = (n, w = 2) => String(n).padStart(w, "0");
+    return `${pad(h)}:${pad(m)}:${pad(s)},${pad(ms, 3)}`;
+  }
+
+  function buildSrtFromCues(cues) {
+    return (cues || [])
+      .map((c, idx) => `${idx + 1}\n${formatSecToSrtTime(c.startSec)} --> ${formatSecToSrtTime(c.endSec)}\n${c.text}\n`)
+      .join("\n");
+  }
+
+  function buildFillerRegex(fillerWords) {
+    const rawList = Array.isArray(fillerWords)
+      ? fillerWords
+      : String(fillerWords || "เอ่อ,อ่า,อืม,เอิ่ม,อือ,คือแบบ").split(/[,|\n]/);
+    const cleaned = rawList
+      .map((w) => String(w || "").trim())
+      .filter((w) => w.length >= 2);
+    if (!cleaned.length) return null;
+    cleaned.sort((a, b) => b.length - a.length);
+    const parts = cleaned.map((w) => {
+      const esc = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return /^[a-zA-Z0-9\s]+$/.test(w) ? `\\b${esc}\\b` : esc;
+    });
+    return new RegExp(`(${parts.join("|")})`, "gi");
+  }
+
+  function stripFillerWordsFromText(text, fillerRegex) {
+    if (!fillerRegex) return String(text || "").trim();
+    return String(text || "")
+      .replace(fillerRegex, " ")
+      .replace(/[.,!?…]+/g, (m) => m)
+      .replace(/\s{2,}/g, " ")
+      .replace(/^[\s,.\-–—…]+|[\s,.\-–—…]+$/g, "")
+      .trim();
+  }
+
+  function scanFillersFromSrtCues(cues, fillerWords) {
+    const fillerRegex = buildFillerRegex(fillerWords);
+    const items = [];
+    const cuttableRanges = [];
+    const wordCounts = {};
+    let totalMatches = 0;
+    let midSentenceCount = 0;
+    if (!fillerRegex || !Array.isArray(cues)) {
+      return { items, cuttableRanges, wordCounts, totalMatches: 0, cuttableCount: 0, midSentenceCount: 0, estSavedSec: 0, fillerRegex };
+    }
+
+    const rawList = Array.isArray(fillerWords)
+      ? fillerWords
+      : String(fillerWords || "เอ่อ,อ่า,อืม,เอิ่ม,อือ,คือแบบ").split(/[,|\n]/);
+    const sortedWords = rawList.map((w) => String(w || "").trim()).filter((w) => w.length >= 2).sort((a, b) => b.length - a.length);
+    const edgeParts = sortedWords.map((w) => {
+      const esc = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return /^[a-zA-Z0-9\s]+$/.test(w) ? `\\b${esc}\\b` : esc;
+    });
+    const leadRe = new RegExp(`^[\\s,.\-–—…]*(${edgeParts.join("|")})+`, "i");
+    const trailRe = new RegExp(`(${edgeParts.join("|")})+[\\s,.\-–—…]*$`, "i");
+
+    for (const cue of cues) {
+      const text = String(cue.text || "").trim();
+      if (!text) continue;
+      const matches = text.match(fillerRegex);
+      if (!matches || matches.length === 0) continue;
+
+      const dur = Math.max(0, Number(cue.endSec || 0) - Number(cue.startSec || 0));
+      for (const m of matches) {
+        const key = m.trim().toLowerCase();
+        wordCounts[key] = (wordCounts[key] || 0) + 1;
+        totalMatches++;
+      }
+
+      const remaining = stripFillerWordsFromText(text, fillerRegex);
+      let cuttable = false;
+      let rangeStart = cue.startSec;
+      let rangeEnd = cue.endSec;
+
+      if (!remaining && dur >= 0.12) {
+        // Entire cue is filler
+        cuttable = true;
+      } else if (dur >= 0.45) {
+        const lm = text.match(leadRe);
+        const tm = text.match(trailRe);
+        if (lm) {
+          const est = Math.min(0.65, Math.max(0.20, (lm[0].length / Math.max(1, text.length)) * dur));
+          if (est < dur - 0.15) {
+            cuttable = true;
+            rangeStart = cue.startSec;
+            rangeEnd = cue.startSec + est;
+          }
+        } else if (tm) {
+          const est = Math.min(0.65, Math.max(0.20, (tm[0].length / Math.max(1, text.length)) * dur));
+          if (est < dur - 0.15) {
+            cuttable = true;
+            rangeStart = cue.endSec - est;
+            rangeEnd = cue.endSec;
+          }
+        }
+      }
+
+      if (cuttable) {
+        cuttableRanges.push({ startSec: rangeStart, endSec: rangeEnd });
+      } else {
+        midSentenceCount++;
+      }
+      items.push({
+        startSec: rangeStart,
+        endSec: rangeEnd,
+        word: matches[0],
+        text,
+        cuttable,
+      });
+    }
+
+    const estSavedSec = Math.round(
+      cuttableRanges.reduce((acc, r) => acc + Math.max(0, r.endSec - r.startSec), 0) * 10
+    ) / 10;
+
+    return {
+      items,
+      cuttableRanges,
+      wordCounts,
+      totalMatches,
+      cuttableCount: cuttableRanges.length,
+      midSentenceCount,
+      estSavedSec,
+      fillerRegex,
+    };
+  }
+
+  function rippleShiftSrtCues(cues, removedRanges, fillerRegex = null) {
+    // Normalize & merge removedRanges ascending
+    const sorted = (removedRanges || [])
+      .map((r) => ({ start: Math.max(0, Number(r.startSec || 0)), end: Math.max(0, Number(r.endSec || 0)) }))
+      .filter((r) => r.end > r.start)
+      .sort((a, b) => a.start - b.start);
+    const merged = [];
+    for (const r of sorted) {
+      if (!merged.length || r.start > merged[merged.length - 1].end + 0.02) {
+        merged.push({ start: r.start, end: r.end });
+      } else if (r.end > merged[merged.length - 1].end) {
+        merged[merged.length - 1].end = r.end;
+      }
+    }
+
+    function mapTime(t) {
+      let shift = 0;
+      for (const r of merged) {
+        if (t <= r.start) break;
+        if (t >= r.end) {
+          shift += (r.end - r.start);
+        } else {
+          // Falls inside a cut range -> snap to start of cut
+          shift += (t - r.start);
+          break;
+        }
+      }
+      return Math.max(0, t - shift);
+    }
+
+    const out = [];
+    for (const c of cues || []) {
+      const ns = mapTime(Number(c.startSec || 0));
+      const ne = mapTime(Number(c.endSec || 0));
+      if (ne - ns < 0.08) continue;
+      const txt = fillerRegex ? stripFillerWordsFromText(c.text, fillerRegex) : String(c.text || "").trim();
+      if (!txt) continue;
+      out.push({ startSec: ns, endSec: ne, text: txt });
+    }
+    return out;
+  }
+
+  async function syncMasterSrtCacheForCurrentTimeline(cues, { label = "Master SRT (Auto-Synced)", srtPath = "" } = {}) {
+    if (!window.__adobe_cep__ || !Array.isArray(cues) || cues.length === 0) {
+      return { ok: false, error: "ไม่มีข้อมูลซับสำหรับอัปเดตแคช" };
+    }
+    try {
+      const ctx = await evalExtendScriptJson("quickGetSequenceSplitContext()");
+      const clipInfo = await evalExtendScriptJson("quickGetTargetClipMedia()");
+      const mediaPath = (ctx && ctx.primaryMediaPath) || (clipInfo && clipInfo.mediaPath) || "";
+      const timelineKey = computeTimelineSrtKey(ctx, mediaPath);
+      const content = buildSrtFromCues(cues);
+      const res = await fetch(`${BRIDGE_URL}/local/srt_cache/put`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          timelineKey,
+          content,
+          segmentCount: cues.length,
+          model: "Master SRT (Auto-Synced)",
+          audioSource: label,
+          srtPath,
+        }),
+      });
+      return await res.json();
+    } catch (e) {
+      return { ok: false, error: String(e) };
+    }
+  }
+
+  async function remapAndPlaceSrtOnTimeline(rawSrtPath, seqCtx, msgUI) {
+    let finalSrtPath = rawSrtPath;
+    let remapped = false;
+    let cueCount = 0;
+
+    // If Timeline already has jump-cuts / trimmed start, remap raw media SRT -> edited Timeline timestamps!
+    if (seqCtx && seqCtx.isEditedTimeline && Array.isArray(seqCtx.clips) && seqCtx.clips.length > 0) {
+      try {
+        if (msgUI) msgUI.updateProgress("กำลังแปลงเวลาซับให้ตรงกับ Timeline ที่ตัดแล้ว...", 95);
+        const r = await fetch(`${BRIDGE_URL}/local/read_text`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filePath: rawSrtPath }),
+        });
+        const fData = await r.json();
+        if (fData && fData.ok && fData.text) {
+          const parsed = parseSrtCues(fData.text);
+          const mapped = remapCuesToEditedTimeline(parsed.cues, seqCtx.clips);
+          if (mapped.length > 0) {
+            const srtBody = mapped
+              .map((c, idx) => `${idx + 1}\n${formatSecToSrtTime(c.startSec)} --> ${formatSecToSrtTime(c.endSec)}\n${c.text}\n`)
+              .join("\n");
+            const saveRes = await fetch(`${BRIDGE_URL}/local/save_srt`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ sourcePath: rawSrtPath, content: srtBody }),
+            });
+            const saved = await saveRes.json();
+            if (saved && saved.ok && saved.srtPath) {
+              finalSrtPath = saved.srtPath;
+              remapped = true;
+              cueCount = mapped.length;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (msgUI) {
+      msgUI.updateProgress("กำลัง Import และวางซับบน Timeline (00:00:00)...", 98);
+      msgUI.addTool("Import และวาง Caption Track บน Timeline อัตโนมัติ");
+    }
+    let placeMessage = "Import เข้า Project Panel แล้ว";
+    try {
+      const placeRes = await evalExtendScriptJson(`quickImportAndPlaceSrtOnTimeline(${JSON.stringify(finalSrtPath)})`);
+      if (placeRes && placeRes.message) placeMessage = placeRes.message;
+    } catch (_) {
+      await evalExtendScript(`quickImportFile(${JSON.stringify(finalSrtPath)})`);
+    }
+    return { finalSrtPath, remapped, cueCount, placeMessage };
+  }
+
   function remapCuesToEditedTimeline(cues, clips) {
     if (!Array.isArray(cues) || !cues.length || !Array.isArray(clips) || !clips.length) return [];
     const mapped = [];
@@ -1937,24 +2487,12 @@
         rawMaxSec = parsed.maxSec;
         sourceLabel = opts.srtFile.name;
       } else if (window.__adobe_cep__) {
-        // Try reading directly from Premiere Timeline Caption Track or Project Panel .srt
-        const capData = await evalExtendScriptJson("quickReadTimelineCaptions()");
-        if (capData.ok && capData.source === "caption_track" && capData.cues.length > 0) {
-          cues = capData.cues;
-          sourceLabel = "Caption Track บน Timeline";
-        } else if (capData.ok && capData.projectSrtPath) {
-          const r = await fetch(`${BRIDGE_URL}/local/read_text`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ filePath: capData.projectSrtPath }),
-          });
-          const fData = await r.json();
-          if (fData.ok && fData.text) {
-            const parsed = parseSrtCues(fData.text);
-            cues = parsed.cues;
-            rawMaxSec = parsed.maxSec;
-            sourceLabel = `${fData.filename} (จาก Project Panel)`;
-          }
+        const master = await ensureMasterTimelineSrt({ seqCtx, autoGenerate: true });
+        if (master && master.cues.length > 0) {
+          cues = master.cues;
+          rawMaxSec = master.rawMaxSec;
+          sourceLabel = master.label;
+          if (master.isTimelineExact) rawMaxSec = 0;
         }
       }
 
@@ -2172,6 +2710,9 @@
     if (audioCeilingDrawer) audioCeilingDrawer.hidden = true;
     if (audioCeilingToggleBtn) audioCeilingToggleBtn.classList.remove("active");
     if (cleanAudioDrawer) cleanAudioDrawer.hidden = true;
+    if (cleanAudioToggleBtn) cleanAudioToggleBtn.classList.remove("active");
+    if (srtDrawer) srtDrawer.hidden = true;
+    if (srtToggleBtn) srtToggleBtn.classList.remove("active");
   }
 
   function renderPresetsUI() {
@@ -2526,17 +3067,9 @@
       return { text: await f.text(), filename: f.name, sourcePath: "" };
     }
     if (window.__adobe_cep__) {
-      const capData = await evalExtendScriptJson("quickReadTimelineCaptions()");
-      if (capData.ok && capData.projectSrtPath) {
-        const r = await fetch(`${BRIDGE_URL}/local/read_text`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filePath: capData.projectSrtPath }),
-        });
-        const fData = await r.json();
-        if (fData && fData.ok && fData.text) {
-          return { text: fData.text, filename: fData.filename, sourcePath: capData.projectSrtPath };
-        }
+      const master = await ensureMasterTimelineSrt({ autoGenerate: true });
+      if (master && master.text) {
+        return { text: master.text, filename: master.filename, sourcePath: master.srtPath || "" };
       }
     }
     return null;
@@ -2572,6 +3105,18 @@
       if (window.__adobe_cep__) {
         const imp = await evalExtendScriptJson(`quickImportFile(${JSON.stringify(data.srtPath)})`);
         if (imp && imp.ok) importedNote = "\n• Import เข้า Project Panel ของ Premiere Pro เรียบร้อยแล้ว!";
+        try {
+          const parsedFixed = parseSrtCues(srtContent);
+          if (parsedFixed.cues.length > 0) {
+            const syncRes = await syncMasterSrtCacheForCurrentTimeline(parsedFixed.cues, {
+              label: "Master SRT (แก้คำผิดแล้ว)",
+              srtPath: data.srtPath,
+            });
+            if (syncRes && syncRes.ok) {
+              importedNote += "\n• 🔄 อัปเดต **Master SRT Cache** เป็นฉบับแก้คำผิดแล้ว (กดทำซับ/ค้นคำพูดต่อได้ทันที 0 Token!)";
+            }
+          }
+        } catch (_) {}
       }
       resUI.appendToken(
         `💾 บันทึกซับที่แก้คำผิดเรียบร้อย (**คง Timestamp เดิม 100%**):\n` +
@@ -2779,23 +3324,11 @@
       rawMaxSec = parsed.maxSec;
       label = fileOverride.name;
     } else if (window.__adobe_cep__) {
-      const capData = await evalExtendScriptJson("quickReadTimelineCaptions()");
-      if (capData && capData.ok && capData.source === "caption_track" && capData.cues.length > 0) {
-        cues = capData.cues;
-        label = "Caption Track";
-      } else if (capData && capData.ok && capData.projectSrtPath) {
-        const r = await fetch(`${BRIDGE_URL}/local/read_text`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filePath: capData.projectSrtPath }),
-        });
-        const fData = await r.json();
-        if (fData && fData.ok && fData.text) {
-          const parsed = parseSrtCues(fData.text);
-          cues = parsed.cues;
-          rawMaxSec = parsed.maxSec;
-          label = fData.filename;
-        }
+      const master = await ensureMasterTimelineSrt({ statusEl: searchSourceNote, autoGenerate: true });
+      if (master && master.cues.length > 0) {
+        cues = master.cues;
+        rawMaxSec = master.isTimelineExact ? 0 : master.rawMaxSec;
+        label = master.label;
       }
     }
 
@@ -2956,23 +3489,11 @@
         rawMaxSec = parsed.maxSec;
         label = opts.srtFile.name;
       } else if (window.__adobe_cep__) {
-        const capData = await evalExtendScriptJson("quickReadTimelineCaptions()");
-        if (capData && capData.ok && capData.source === "caption_track" && capData.cues.length > 0) {
-          cues = capData.cues;
-          label = "Caption Track";
-        } else if (capData && capData.ok && capData.projectSrtPath) {
-          const r = await fetch(`${BRIDGE_URL}/local/read_text`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ filePath: capData.projectSrtPath }),
-          });
-          const fData = await r.json();
-          if (fData && fData.ok && fData.text) {
-            const parsed = parseSrtCues(fData.text);
-            cues = parsed.cues;
-            rawMaxSec = parsed.maxSec;
-            label = fData.filename;
-          }
+        const master = await ensureMasterTimelineSrt({ seqCtx, msgUI, autoGenerate: true });
+        if (master && master.cues.length > 0) {
+          cues = master.cues;
+          rawMaxSec = master.isTimelineExact ? 0 : master.rawMaxSec;
+          label = master.label;
         }
       }
 
@@ -3086,17 +3607,38 @@
         }
       });
 
-      msgUI.addActionButton(`✂️ ตัดเทคเก่าทิ้ง (${oldTakes.length} ช่วง)`, async (btn) => {
+      msgUI.addActionButton(`✂️ ตัดเทคเก่าทิ้ง (${oldTakes.length} ช่วง) + ซิงก์ซับ`, async (btn) => {
         btn.disabled = true;
-        btn.textContent = "⏳ กำลังตัดเทคเก่า...";
+        btn.textContent = "⏳ กำลังตัดเทคเก่า + ซิงก์ซับ...";
         const mUI = createAssistantMessage();
         const backupInfo = await createAutoBackupIfEnabled(mUI, "Takes");
-        const res = await evalExtendScriptJson(`quickRippleCutTimelineRanges(${JSON.stringify(JSON.stringify({ ranges: oldTakes }))})`);
+        const res = await evalExtendScriptJson(
+          `quickRippleCutTimelineRanges(${JSON.stringify(JSON.stringify({ ranges: oldTakes, label: "เทคพูดซ้ำ" }))})`
+        );
         if (res.ok) {
-          mUI.appendToken(res.message);
+          const syncedCues = rippleShiftSrtCues(
+            cues,
+            res.cutRanges && res.cutRanges.length ? res.cutRanges : oldTakes,
+            null
+          );
+          const syncRes = await syncMasterSrtCacheForCurrentTimeline(syncedCues, {
+            label: "Master SRT (หลังตัดเทคซ้ำ)",
+          });
+          let syncNote = syncRes && syncRes.ok
+            ? `\n• 🔄 **ซิงก์ Master SRT Cache เรียบร้อย** (ตัดเทคเก่าออก + เลื่อนเวลาให้ตรง Timeline ใหม่ • กดทำซับต่อได้ทันที 0 Token!)`
+            : "";
+          if (res.hadCaptions && syncRes && syncRes.ok && syncRes.srtPath) {
+            const placed = await evalExtendScriptJson(
+              `quickImportAndPlaceSrtOnTimeline(${JSON.stringify(syncRes.srtPath)}, true)`
+            );
+            if (placed && placed.ok && placed.placedOnTimeline) {
+              syncNote += `\n• 💬 **อัปเดตแทร็กซับบน Timeline ให้ใหม่แล้ว** (ตัดเทคเก่าออก & ตรงเวลาเป๊ะ!)`;
+            }
+          }
+          mUI.appendToken(res.message + syncNote);
           attachRestoreBackupButton(mUI, backupInfo);
-          mUI.setMeta("⚡ 0 Token (Cut Repeated Takes)", true);
-          btn.textContent = "✅ ตัดเทคเก่าแล้ว";
+          mUI.setMeta("⚡ 0 Token (Cut Repeated Takes + Sync SRT)", true);
+          btn.textContent = "✅ ตัดเทคเก่า + ซิงก์ซับแล้ว";
           refreshPremiereContext();
         } else {
           mUI.setError(res.message || "ตัดเทคเก่าไม่สำเร็จ");
@@ -3307,6 +3849,7 @@
       else if (target === "preset") togglePresetDrawer();
       else if (target === "audioCeiling") toggleAudioCeilingDrawer();
       else if (target === "cleanAudio") toggleCleanAudioDrawer();
+      else if (target === "srt") toggleSrtDrawer();
     });
   });
 
@@ -3387,8 +3930,10 @@
     const willShow = cleanAudioDrawer.hidden;
     closeAllDrawers();
     cleanAudioDrawer.hidden = !willShow;
+    if (cleanAudioToggleBtn) cleanAudioToggleBtn.classList.toggle("active", willShow);
     if (willShow) updateCleanAudioHint();
   }
+  if (cleanAudioToggleBtn) cleanAudioToggleBtn.addEventListener("click", toggleCleanAudioDrawer);
   if (cleanAudioCloseBtn) cleanAudioCloseBtn.addEventListener("click", () => closeAllDrawers());
   document.querySelectorAll('input[name="cleanMode"]').forEach((r) => {
     r.addEventListener("change", updateCleanAudioHint);
@@ -3415,6 +3960,77 @@
         const amt = amtMap[str] || 40;
         runInstantActionWithArg("quickCleanAudioOnTimeline", amt, `🧼 คลีนเสียง DeNoise (${amt}%)`);
       }
+    });
+  }
+
+  // Subtitle SRT Drawer (Gemini Audio / Whisper)
+  async function refreshGeminiKeyStatus() {
+    if (!srtGeminiKeyStatus) return;
+    try {
+      const r = await fetch(`${BRIDGE_URL}/config/gemini`);
+      const d = await r.json();
+      if (d && d.hasGeminiKey) {
+        srtGeminiKeyStatus.textContent = "🔑 Gemini API Key: ✅ บันทึกไว้แล้ว (พิมพ์ใหม่เพื่อเปลี่ยน)";
+        srtGeminiKeyStatus.style.color = "#4ade80";
+      } else {
+        srtGeminiKeyStatus.textContent = "🔑 Gemini API Key: ⚠️ ยังไม่ได้ใส่ Key";
+        srtGeminiKeyStatus.style.color = "#fbbf24";
+      }
+    } catch (_) {
+      srtGeminiKeyStatus.textContent = "🔑 Gemini API Key: เชื่อมต่อ Bridge ไม่ได้";
+    }
+  }
+  function updateSrtEngineUI() {
+    const rad = document.querySelector('input[name="srtEngine"]:checked');
+    const eng = rad ? rad.value : "gemini";
+    if (srtGeminiOpts) srtGeminiOpts.style.display = eng === "gemini" ? "flex" : "none";
+    if (srtDrawerHint) {
+      srtDrawerHint.textContent = eng === "gemini"
+        ? "ส่งเสียงช่วงละ 2 นาทีให้ Gemini 3.5 Flash Lite แล้ว Import .srt เข้า Project"
+        : "ถอดเสียงออฟไลน์บน GPU ด้วย Faster-Whisper (0 Token)";
+    }
+  }
+  function toggleSrtDrawer() {
+    if (!srtDrawer) return;
+    const willShow = srtDrawer.hidden;
+    closeAllDrawers();
+    srtDrawer.hidden = !willShow;
+    if (srtToggleBtn) srtToggleBtn.classList.toggle("active", willShow);
+    if (willShow) {
+      updateSrtEngineUI();
+      refreshGeminiKeyStatus();
+    }
+  }
+  if (srtToggleBtn) srtToggleBtn.addEventListener("click", toggleSrtDrawer);
+  if (srtCloseBtn) srtCloseBtn.addEventListener("click", () => closeAllDrawers());
+  if (srtGetKeyBtn) {
+    srtGetKeyBtn.addEventListener("click", () => openExternalUrl("https://aistudio.google.com/apikey"));
+  }
+  document.querySelectorAll('input[name="srtEngine"]').forEach((r) => {
+    r.addEventListener("change", updateSrtEngineUI);
+  });
+  if (runSrtBtn) {
+    runSrtBtn.addEventListener("click", () => {
+      const engRad = document.querySelector('input[name="srtEngine"]:checked');
+      const eng = engRad ? engRad.value : "gemini";
+      if (eng === "whisper") {
+        closeAllDrawers();
+        runLocalWorkflow("localSrt", "💬 ทำซับ SRT (Whisper Local)");
+        return;
+      }
+      const rangeRad = document.querySelector('input[name="srtRange"]:checked');
+      const maxSec = rangeRad ? Number(rangeRad.value || 0) : 120;
+      const apiKey = srtGeminiKeyInput ? srtGeminiKeyInput.value.trim() : "";
+      const useStudioClean = srtUseStudioClean ? Boolean(srtUseStudioClean.checked) : true;
+      const speedFactor = srtEcoSpeed && srtEcoSpeed.checked ? 1.2 : 1.0;
+      const forceRefresh = srtForceRefresh ? Boolean(srtForceRefresh.checked) : false;
+      if (srtGeminiKeyInput && apiKey) srtGeminiKeyInput.value = "";
+      if (srtForceRefresh) srtForceRefresh.checked = false;
+      closeAllDrawers();
+      const label = maxSec > 0
+        ? `💬 ทำซับ SRT (Gemini Audio • ทดสอบ ${Math.round(maxSec / 60)} นาที${speedFactor > 1 ? " • 1.2x" : ""})`
+        : `💬 ทำซับ SRT (Gemini Audio • ทั้งคลิป${speedFactor > 1 ? " • 1.2x" : ""})`;
+      runLocalWorkflow("localGeminiSrt", label, { apiKey, useStudioClean, maxSec, speedFactor, forceRefresh });
     });
   }
 

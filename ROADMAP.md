@@ -4,7 +4,14 @@
 - **v1.0.0** — ตั้งค่าเริ่มต้น: CEP Panel ใน Premiere Pro + Persistent ACP Bridge Server เชื่อม 453 MCP Tools
 - **v1.1.0** — ชุดเครื่องมือ Local 0-Token: ตัดเงียบ FFmpeg, ตัดเสียงแทรก Silero VAD, ตัดเอ่อ/อ่า Whisper GPU, คลีนเสียง DeNoise, ซูมสลับคัต, จัดไฟล์เข้า Bin
 - **v1.2.0** — Sprint 1 UX & ประหยัด Token: แถบแท็บ 4 หมวด, Auto-Rough Cut 1-Click, Audio Crossfade รอยต่อ, 0-Token Command Router + ต่อคำสั่งต่อเนื่อง, โหมด `✨ อัตโนมัติ`
-- **v2.0.0 (เวอร์ชันปัจจุบัน)** — ยกเครื่อง **Toolkit-First UI** (การ์ด 2 คอลัมน์ + สลับโหมด AI Chat / Auto-Detect ฟรี-Pro), Real-time Loading Timer & Progress, แบ่งพาร์ท/แบ่งตอน, Project Presets & Reference Memory, ตรวจคำผิด `.srt` 2 ชั้น, ค้นคำพูดเด้ง Playhead, Beat Markers, จับเทคพูดซ้ำ, Auto-Backup & ย้อนกลับก่อนตัด 1-Click, และแจ้งบั๊ก 1-Click เข้า GitHub Issues
+- **v2.0.0** — ยกเครื่อง **Toolkit-First UI** (การ์ด 2 คอลัมน์ + สลับโหมด AI Chat / Auto-Detect ฟรี-Pro), Real-time Loading Timer & Progress, แบ่งพาร์ท/แบ่งตอน, Project Presets & Reference Memory, ตรวจคำผิด `.srt` 2 ชั้น, ค้นคำพูดเด้ง Playhead, Beat Markers, จับเทคพูดซ้ำ, Auto-Backup & ย้อนกลับก่อนตัด 1-Click, และแจ้งบั๊ก 1-Click เข้า GitHub Issues
+- **v2.1.0** — **🎚️ คุมเสียง (Smart Audio Peak Ceiling)** แบบตั้งค่าเพดาน dB เอง (Hybrid: Keyframe เฉพาะจุดที่เกิน / ลดทั้งคลิปเมื่อเกินทั้งคลิป), ปรับแถบผลลัพธ์ Toolkit ให้พับ/ปิดได้ไม่บังปุ่ม, และอัปเกรด `install.bat` ติดตั้ง `premiere-pro-mcp` + `MCPBridgeCEP` อัตโนมัติในคลิกเดียวสำหรับผู้ใช้ใหม่
+- **v2.2.0 (เวอร์ชันปัจจุบัน + Hotfix ในเครื่อง)** — ยกเครื่องชุดเครื่องมือเสียงจากการ Stress-Test คลิปเสียงแย่ 1 ชม. 28 นาที:
+  - **🎚️ คุมเสียง 48 kHz Stereo Streaming** + safety headroom `-0.5 dB` วัดพีคตรงมิเตอร์ Premiere Pro
+  - **🚨 เช็ก Dead Air (>3 วิ)** แทนปุ่มหาช่วงเงียบเดิม ปัก Marker แสดงช่วงความยาวทั่วทั้งไทม์ไลน์ (ปลดล็อกเพดาน 40 → 400 จุด)
+  - **🧼 คลีนเสียง 2 โหมด** (`⚡ โหมดเร็ว DeNoise` + `🧠 โหมด Studio` ล้างเสียง FFmpeg วางแทร็ก `A2` ตรงรอยตัดเดิมทุกท่อน + Mute `A1` + ชดเชยดีเลย์ `afftdn` 25ms & `first_pts=0` เหลือ **0 ms** เป๊ะ)
+  - **🔁 จับเทคซ้ำ** อัปเกรด Marker คู่สี **🔴 ลบ / 🟢 เก็บ** พร้อมแถบความยาว + ตัดประโยคสั้นกันจับมั่ว
+  - **🐛 Hotfix หลังปล่อย v2.2.0 (รอ Push หลังเทสต์ครบ):** ซิงก์แถบปุ่มล่างในโหมดแชท, แก้ `opts is not defined` ในโหมด Studio, และแก้เสียงเหลื่อม 25ms บนแทร็ก A2 → 0ms
 
 ---
 
@@ -46,6 +53,16 @@
 - [x] **🔁 จับเทคพูดซ้ำ (Repeated Takes Remover)** — เปรียบเทียบประโยคพูดซ้ำจากซับ `.srt` / Timeline (Bigram + Prefix Similarity รองรับภาษาไทย 0 Token + แปลงเวลาอัตโนมัติ) แสดงรายการให้ตรวจก่อนเลือกปัก Marker สีแดงหรือตัดเทคเก่าทิ้ง เหลือเฉพาะเทคสุดท้าย
 - [x] **🎵 ปัก Marker ตามจังหวะเพลง (Beat Detect)** — วิเคราะห์บีตและ BPM จากแทร็กเพลง (A2/ที่เลือก) ด้วย NumPy Onset Energy Flux แล้วปัก Marker สีฟ้าลงบน Timeline อัตโนมัติ (0 Token)
 - [x] **🛡️ Auto-Backup & ย้อนกลับก่อนตัดในคลิกเดียว (1-Click Restore)** — โคลนสำรอง Sequence เก็บเข้า Bin `99_Backup` อัตโนมัติก่อนรันคำสั่งตัดทุกตัว (`VAD`, `ตัดเงียบ`, `ตัดเอ่อ/อ่า`, `ตัดเทคซ้ำ`, `Auto-Rough Cut`) พร้อมปุ่ม `↩️ ย้อนกลับก่อนตัด` ในแชทและคำสั่ง `ย้อนกลับก่อนตัด` (0 Token)
+- [x] **🎚️ คุมเสียง (Smart Audio Peak Ceiling)** — วัดยอดเสียงจริง 48 kHz Stereo Streaming + Safety Headroom `-0.5 dB` พร้อมโหมด Hybrid (ใส่ Volume Keyframe เฉพาะจุดที่เกิน หรือลดทั้งคลิปเมื่อเกินส่วนใหญ่)
+- [x] **🧼 คลีนเสียง 2 โหมด (Fast DeNoise / Studio A2)** — เลือกแปะ DeNoise ไวๆ หรือล้างเสียงระดับ Studio วางลงแทร็ก `A2` ตรงรอยตัดเดิมทุกท่อน + Mute `A1` + ชดเชยดีเลย์ `afftdn` 25ms เหลือ 0 ms
+- [x] **🚨 เช็ก Dead Air (>3 วิ)** — ปัก Marker แสดงช่วงความยาวจุดเงียบผิดปกติทั่วทั้งไทม์ไลน์ (สูงสุด 400 จุด เรียงตามความยาว)
+
+---
+
+## 🔧 กำลังทดสอบ & รอแก้ต่อ (Audio Worst-Case Stress Test)
+- [ ] **🗣️ แก้ความแม่นยำ `ตัดเอ่อ/อ่า` (`run_filler_detect`)** — ผู้ใช้รายงานว่ายังทำงานไม่ตรงจุดบนไฟล์เสียงพัง/ภาษาไทย (รอเจาะสาเหตุเรื่อง Whisper `small` ข้ามคำเอ่อ/อ่า + การจัดตำแหน่ง Timestamp และระยะตัด)
+- [ ] **🧪 เทสต์ฟีเจอร์เสียง/ซับที่เหลือให้ครบ** — `✨ Crossfade`, `🎵 Beat Markers`, `🎯 ตัดเสียงแทรก VAD`, `🔎 ค้นคำพูด`, `✍️ ตรวจคำผิด .srt` แล้วค่อย Push Hotfix `v2.2.1` ขึ้น GitHub
+- [ ] *(อนาคต / ทางเลือก)* เพิ่มตัวเลือก GPU AI Denoiser (เช่น DeepFilterNet) สำหรับโหมด Studio ล้างเสียงหนักระดับสุด
 
 ---
 
