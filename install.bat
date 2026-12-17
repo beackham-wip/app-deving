@@ -3,6 +3,11 @@ chcp 65001 >nul
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
+set "NO_PAUSE=0"
+if /I "%~1"=="--no-pause" set "NO_PAUSE=1"
+if /I "%~1"=="--silent" set "NO_PAUSE=1"
+if /I "%ANTIGRAVITY_NO_PAUSE%"=="1" set "NO_PAUSE=1"
+
 echo ================================================================
 echo   Antigravity Agent Chat for Premiere Pro — 1-Click Installer
 echo   Auto-installs: Node.js, FFmpeg, Python, Whisper/VAD,
@@ -20,7 +25,7 @@ if errorlevel 1 (
 where node >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] Node.js is still not in PATH. Please restart this script after Node.js finishes installing.
-    pause
+    if "!NO_PAUSE!"=="0" pause
     exit /b 1
 )
 for /f "tokens=*" %%V in ('node -v') do echo   [OK] Node.js %%V
@@ -109,7 +114,7 @@ if not exist "%CEP_DEST%" mkdir "%CEP_DEST%"
 xcopy /E /I /Y /H "%~dp0cep-panel\*" "%CEP_DEST%\" >nul
 if errorlevel 1 (
     echo [ERROR] Failed to copy CEP panel files.
-    pause
+    if "!NO_PAUSE!"=="0" pause
     exit /b 1
 )
 echo   [OK] Deployed to %CEP_DEST%
@@ -136,4 +141,5 @@ echo   2. Menu: Window ^> Extensions ^> Antigravity Agent Chat
 echo   (If Premiere Pro was already open, please restart it once)
 echo ================================================================
 echo.
-pause
+if "!NO_PAUSE!"=="0" pause
+exit /b 0

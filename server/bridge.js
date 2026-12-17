@@ -15,6 +15,280 @@ const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const SRT_CACHE_DIR = path.join(DATA_DIR, "srt_cache");
 const SRT_CACHE_INDEX = path.join(SRT_CACHE_DIR, "index.json");
 
+const SYSTEM_CHECK_TTL_MS = 15000;
+let _systemCheckCache = { ts: 0, data: null };
+let _systemRepairInProgress = false;
+
+function getMcpPaths() {
+  const appData = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
+  const mcpDir = path.join(appData, "npm", "node_modules", "premiere-pro-mcp");
+  const mcpIndex = path.join(mcpDir, "dist", "index.js");
+  const mcpCepSrc = path.join(mcpDir, "cep-plugin");
+  const cepExtDir = path.join(appData, "Adobe", "CEP", "extensions");
+  const mcpCepDst = path.join(cepExtDir, "MCPBridgeCEP");
+  const panelDst = path.join(cepExtDir, "com.antigravity.premiere.chat");
+  const cfgDir = path.join(os.homedir(), ".gemini", "config");
+  const cfgPath = path.join(cfgDir, "mcp_config.json");
+  return { appData, mcpDir, mcpIndex, mcpCepSrc, cepExtDir, mcpCepDst, panelDst, cfgDir, cfgPath };
+}
+
+function checkMcpQuick() {
+  const p = getMcpPaths();
+  const packageInstalled = fs.existsSync(p.mcpIndex);
+  const cepBridgeInstalled = fs.existsSync(p.mcpCepDst) && fs.readdirSync(p.mcpCepDst).length > 0;
+  let configRegistered = false;
+  try {
+    if (fs.existsSync(p.cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(p.cfgPath, "utf8"));
+      const entry = parsed && parsed.mcpServers && parsed.mcpServers["premiere-pro"];
+      if (entry && entry.command && Array.isArray(entry.args) && entry.args.length > 0) {
+        configRegistered = fs.existsSync(String(entry.args[0]));
+      }
+    }
+  } catch (_) {}
+  return {
+    installed: packageInstalled && cepBridgeInstalled && configRegistered,
+    packageInstalled,
+    cepBridgeInstalled,
+    configRegistered,
+    mcpIndex: p.mcpIndex,
+    mcpCepDst: p.mcpCepDst,
+    cfgPath: p.cfgPath,
+  };
+}
+
+function whereCommand(cmd) {
+  try {
+    const tool = process.platform === "win32" ? "where.exe" : "which";
+    const out = execFileSync(tool, [cmd], {
+      encoding: "utf8",
+      timeout: 3500,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    const first = String(out || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0] || "";
+    return first;
+  } catch (_) {
+    return "";
+  }
+}
+
+function checkSystemPrerequisites(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && _systemCheckCache.data && now - _systemCheckCache.ts < SYSTEM_CHECK_TTL_MS) {
+    return _systemCheckCache.data;
+  }
+
+  const p = getMcpPaths();
+  const mcp = checkMcpQuick();
+  const ffmpegPath = whereCommand("ffmpeg");
+  const pythonPath = whereCommand("python");
+  let pythonVersion = "";
+  let hasNumpy = false;
+  let hasFasterWhisper = false;
+  if (pythonPath) {
+    try {
+      const out = execFileSync(
+        pythonPath,
+        [
+          "-c",
+          "import sys, importlib.util; print(f'{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}'); print(int(bool(importlib.util.find_spec('numpy'))), int(bool(importlib.util.find_spec('faster_whisper'))))",
+        ],
+        { encoding: "utf8", timeout: 5000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }
+      );
+      const lines = String(out || "").trim().split(/\r?\n/);
+      pythonVersion = (lines[0] || "").trim();
+      const flags = (lines[1] || "").trim().split(/\s+/);
+      hasNumpy = flags[0] === "1";
+      hasFasterWhisper = flags[1] === "1";
+    } catch (_) {}
+  }
+
+  const cepPanelInstalled = fs.existsSync(path.join(p.panelDst, "index.html"));
+  const agyBin = findAgyBinary();
+  const hasAgyBinary = Boolean(agyBin && agyBin !== "agy" && fs.existsSync(agyBin));
+
+  const missing = [];
+  if (!ffmpegPath) missing.push("ffmpeg");
+  if (!pythonPath) missing.push("python");
+  else if (!hasNumpy || !hasFasterWhisper) missing.push("python_packages");
+  if (!mcp.packageInstalled) missing.push("mcp_package");
+  if (!mcp.cepBridgeInstalled) missing.push("mcp_cep");
+  if (!mcp.configRegistered) missing.push("mcp_config");
+  if (!cepPanelInstalled) missing.push("cep_panel");
+  if (!hasAgyBinary) missing.push("agy");
+
+  const data = {
+    ok: true,
+    checkedAt: new Date().toISOString(),
+    repairInProgress: _systemRepairInProgress,
+    readyForFree: Boolean(ffmpegPath && pythonPath && hasNumpy),
+    readyForMcp: Boolean(mcp.installed),
+    readyForPro: Boolean(mcp.installed && hasAgyBinary),
+    missing,
+    items: {
+      node: { installed: true, version: process.version, path: process.execPath },
+      ffmpeg: { installed: Boolean(ffmpegPath), path: ffmpegPath },
+      python: {
+        installed: Boolean(pythonPath),
+        version: pythonVersion,
+        path: pythonPath,
+        numpy: hasNumpy,
+        fasterWhisper: hasFasterWhisper,
+      },
+      mcp,
+      cepPanel: { installed: cepPanelInstalled, path: p.panelDst },
+      agy: { installed: hasAgyBinary, path: agyBin || "" },
+    },
+  };
+
+  _systemCheckCache = { ts: now, data };
+  return data;
+}
+
+function runShellCommand(command, timeoutMs = 240000) {
+  return new Promise((resolve) => {
+    const child = spawn(command, {
+      shell: true,
+      windowsHide: true,
+      env: process.env,
+    });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      try { child.kill("SIGTERM"); } catch (_) {}
+      resolve({ ok: false, code: -1, stdout, stderr: stderr + "\nTimed out" });
+    }, timeoutMs);
+    child.stdout.on("data", (d) => { stdout += d.toString("utf8"); });
+    child.stderr.on("data", (d) => { stderr += d.toString("utf8"); });
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      resolve({ ok: false, code: -1, stdout, stderr: String(err.message || err) });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ ok: code === 0, code, stdout, stderr });
+    });
+  });
+}
+
+function writePremiereMcpConfig() {
+  const p = getMcpPaths();
+  if (!fs.existsSync(p.mcpIndex)) {
+    throw new Error(`ไม่พบไฟล์ premiere-pro-mcp ที่ ${p.mcpIndex}`);
+  }
+  if (!fs.existsSync(p.cfgDir)) fs.mkdirSync(p.cfgDir, { recursive: true });
+  let obj = { mcpServers: {} };
+  if (fs.existsSync(p.cfgPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(p.cfgPath, "utf8"));
+      if (parsed && typeof parsed === "object") obj = parsed;
+    } catch (_) {}
+  }
+  if (!obj.mcpServers || typeof obj.mcpServers !== "object") obj.mcpServers = {};
+  obj.mcpServers["premiere-pro"] = {
+    command: process.execPath,
+    args: [p.mcpIndex],
+  };
+  fs.writeFileSync(p.cfgPath, JSON.stringify(obj, null, 2), "utf8");
+  return p.cfgPath;
+}
+
+async function repairSystemPrerequisites(rawTargets) {
+  if (_systemRepairInProgress) {
+    return { ok: false, error: "กำลังติดตั้งส่วนประกอบอยู่อีกคำสั่งหนึ่ง กรุณารอสักครู่" };
+  }
+  _systemRepairInProgress = true;
+  const actions = [];
+  const logs = [];
+  let needsRestartPremiere = false;
+
+  try {
+    const before = checkSystemPrerequisites(true);
+    const reqList = Array.isArray(rawTargets) && rawTargets.length > 0 ? rawTargets : ["mcp"];
+    const wantsAll = reqList.includes("all");
+    const targetSet = new Set(
+      wantsAll ? ["ffmpeg", "python", "python_packages", "mcp", "cep_panel"] : reqList
+    );
+
+    const p = getMcpPaths();
+
+    if (targetSet.has("ffmpeg") && !before.items.ffmpeg.installed) {
+      actions.push("install_ffmpeg");
+      const r = await runShellCommand(
+        "winget install -e --id Gyan.FFmpeg --accept-package-agreements --accept-source-agreements",
+        300000
+      );
+      logs.push({ step: "ffmpeg", ok: r.ok, code: r.code, tail: (r.stdout + "\n" + r.stderr).slice(-400) });
+    }
+
+    if (targetSet.has("python") && !before.items.python.installed) {
+      actions.push("install_python");
+      const r = await runShellCommand(
+        "winget install -e --id Python.Python.3.11 --accept-package-agreements --accept-source-agreements",
+        300000
+      );
+      logs.push({ step: "python", ok: r.ok, code: r.code, tail: (r.stdout + "\n" + r.stderr).slice(-400) });
+    }
+
+    if (targetSet.has("python_packages")) {
+      const pyBin = whereCommand("python");
+      if (pyBin && (!before.items.python.numpy || !before.items.python.fasterWhisper)) {
+        actions.push("install_python_packages");
+        const r = await runShellCommand(`"${pyBin}" -m pip install --upgrade numpy faster-whisper`, 300000);
+        logs.push({ step: "python_packages", ok: r.ok, code: r.code, tail: (r.stdout + "\n" + r.stderr).slice(-400) });
+      }
+    }
+
+    if (targetSet.has("mcp") || targetSet.has("mcp_package") || targetSet.has("mcp_cep") || targetSet.has("mcp_config")) {
+      if (!fs.existsSync(p.mcpIndex)) {
+        actions.push("install_mcp_package");
+        const r = await runShellCommand("npm install -g premiere-pro-mcp", 240000);
+        logs.push({ step: "mcp_package", ok: r.ok, code: r.code, tail: (r.stdout + "\n" + r.stderr).slice(-400) });
+      }
+
+      if (fs.existsSync(p.mcpIndex)) {
+        const cepMissing = !fs.existsSync(p.mcpCepDst) || fs.readdirSync(p.mcpCepDst).length === 0;
+        if (cepMissing) {
+          actions.push("install_mcp_cep");
+          await runShellCommand(`"${process.execPath}" "${p.mcpIndex}" --install-cep`, 60000);
+          if ((!fs.existsSync(p.mcpCepDst) || fs.readdirSync(p.mcpCepDst).length === 0) && fs.existsSync(p.mcpCepSrc)) {
+            fs.mkdirSync(p.mcpCepDst, { recursive: true });
+            fs.cpSync(p.mcpCepSrc, p.mcpCepDst, { recursive: true, force: true });
+          }
+          needsRestartPremiere = true;
+          logs.push({ step: "mcp_cep", ok: fs.existsSync(p.mcpCepDst), path: p.mcpCepDst });
+        }
+
+        actions.push("write_mcp_config");
+        const cfgWritten = writePremiereMcpConfig();
+        logs.push({ step: "mcp_config", ok: true, path: cfgWritten });
+      }
+    }
+
+    if (targetSet.has("cep_panel") && !before.items.cepPanel.installed && fs.existsSync(PANEL_DIR)) {
+      actions.push("deploy_cep_panel");
+      fs.mkdirSync(p.panelDst, { recursive: true });
+      fs.cpSync(PANEL_DIR, p.panelDst, { recursive: true, force: true });
+      needsRestartPremiere = true;
+      logs.push({ step: "cep_panel", ok: true, path: p.panelDst });
+    }
+
+    const after = checkSystemPrerequisites(true);
+    return {
+      ok: true,
+      actions,
+      logs,
+      needsRestartPremiere,
+      status: after,
+    };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err), actions, logs };
+  } finally {
+    _systemRepairInProgress = false;
+  }
+}
+
 function loadSrtCacheIndex() {
   try {
     if (fs.existsSync(SRT_CACHE_INDEX)) {
@@ -533,15 +807,43 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && urlPath === "/health") {
     const agyBin = findAgyBinary();
     const hasAgyBinary = Boolean(agyBin && agyBin !== "agy" && fs.existsSync(agyBin));
+    const mcp = checkMcpQuick();
     sendJson(res, 200, {
       ok: true,
       ready: acp.ready,
       hasAgyBinary,
       agyAvailable: Boolean(acp.ready || hasAgyBinary),
+      mcpReady: mcp.installed,
+      mcp,
       mode: "acp-persistent",
       sessionId: acp.sessionId,
       agyBin,
     });
+    return;
+  }
+
+  if (req.method === "GET" && urlPath === "/system/check") {
+    try {
+      const qs = new URLSearchParams((req.url || "").split("?")[1] || "");
+      const forceRefresh = qs.get("refresh") === "1" || qs.get("refresh") === "true";
+      const status = checkSystemPrerequisites(forceRefresh);
+      sendJson(res, 200, status);
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: String(err.message || err) });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/system/repair") {
+    try {
+      const raw = await readBody(req);
+      const body = raw ? JSON.parse(raw) : {};
+      const targets = Array.isArray(body.targets) ? body.targets : ["mcp"];
+      const result = await repairSystemPrerequisites(targets);
+      sendJson(res, result.ok ? 200 : 409, result);
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: String(err.message || err) });
+    }
     return;
   }
 

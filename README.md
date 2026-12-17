@@ -24,6 +24,21 @@
 - `ROADMAP.md` — ประวัติเวอร์ชัน & แผนพัฒนา
 
 ## วิธีติดตั้งสำหรับเครื่องใหม่ (1-Click Auto Installer)
+
+### 🤖 วิธีที่ 1: ก๊อปลิงก์ส่งให้ Antigravity ติดตั้งให้ทั้งหมด (แนะนำสำหรับผู้ใช้ Antigravity)
+แค่ส่งลิงก์ `https://github.com/beackham-wip/premiere-pro-agent-chat` ให้ Antigravity แล้วพิมพ์ว่า **"ติดตั้งปลั๊กอินนี้ให้พร้อมใช้งานใน Premiere Pro"**
+
+> **คำแนะนำสำหรับ AI Agent / Antigravity (Automated Setup Instructions):**
+> เมื่อผู้ใช้ขอให้ติดตั้งโปรเจกต์นี้ ให้ทำตามขั้นตอนด้านล่างโดยไม่ต้องรอการกดปุ่มจากผู้ใช้:
+> 1. Clone repo ลงในโฟลเดอร์ถาวร (เช่น `%USERPROFILE%\premiere-pro-agent-chat` หรือโฟลเดอร์ที่ผู้ใช้ระบุ):
+>    `git clone https://github.com/beackham-wip/premiere-pro-agent-chat.git`
+> 2. รันสคริปต์ติดตั้งแบบอัตโนมัติ (ไม่ค้างที่ `pause`):
+>    `cmd /c "install.bat --no-pause"`
+>    *(สคริปต์นี้จะตรวจและติดตั้งครบทั้งหมด: Node.js, FFmpeg, Python 3.11 + numpy/faster-whisper, `premiere-pro-mcp` + `MCPBridgeCEP` + `~/.gemini/config/mcp_config.json`, เปิด Adobe CEP `PlayerDebugMode`, Deploy Panel และเปิด Bridge Server)*
+> 3. ตรวจสอบความพร้อมผ่าน `GET http://127.0.0.1:47821/system/check?refresh=1` — ถ้ายังขาดส่วนไหนให้เรียก `POST http://127.0.0.1:47821/system/repair` พร้อม `{"targets":["all"]}`
+> 4. แจ้งผู้ใช้ให้เปิด **Adobe Premiere Pro** → เมนู **`Window > Extensions > Antigravity Agent Chat`** (ถ้าเปิด Premiere ค้างอยู่ให้รีสตาร์ท 1 ครั้ง)
+
+### 🖱️ วิธีที่ 2: ติดตั้งเองแบบ 1-Click (ไม่ต้องใช้ AI)
 1. ดาวน์โหลดโปรเจกต์จาก GitHub (กดปุ่มสีเขียว **`Code → Download ZIP`** แล้วแตกไฟล์ หรือ `git clone`)
 2. ดับเบิลคลิกไฟล์ **`install.bat`** ครั้งเดียว — ระบบจะติดตั้งทุกอย่างให้อัตโนมัติ (Node.js, FFmpeg, Python + Whisper/VAD, `premiere-pro-mcp` + `MCPBridgeCEP`, เปิด CEP Debug Mode, Deploy Panel และเปิด Bridge Server)
 3. **เปิด Adobe Premiere Pro** → เมนู **`Window > Extensions > Antigravity Agent Chat`** (ถ้าเปิด Premiere ค้างอยู่ให้ปิด-เปิดใหม่ 1 ครั้ง)
