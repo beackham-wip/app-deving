@@ -8,545 +8,879 @@
 </head>
 <body class="mode-toolkit">
   <div class="app">
+    <!-- 1. Compact Header -->
     <header class="header">
-      <div class="brand">
+      <div class="brand" id="brandInfo" title="Antigravity v2.3.0 • กำลังเชื่อมต่อ...">
         <span class="status-dot" id="statusDot" title="Checking bridge..."></span>
         <div class="brand-text">
-          <span class="brand-title">Antigravity <small style="font-weight:500;color:#8f93a0;font-size:10px;">v2.2.0</small></span>
+          <span class="brand-title">Antigravity <small class="brand-ver">v2.3</small></span>
           <span class="brand-sub" id="statusText">กำลังเชื่อมต่อ...</span>
         </div>
       </div>
+
       <div class="header-actions">
-        <button class="icon-btn view-switch-btn" id="viewModeBtn" title="สลับระหว่างหน้าเครื่องมือ (Toolkit) กับหน้าแชท AI">
-          <span class="btn-label" id="viewModeLabel">💬 แชท AI</span>
+        <!-- Segmented Mode Switch (Tools | AI Chat) -->
+        <div class="mode-segmented" id="modeSegmented" role="tablist" aria-label="สลับโหมด">
+          <button type="button" class="seg-btn active" id="modeToolsBtn" data-view-mode="toolkit" title="หน้าเครื่องมือตัดต่อ (0 Token)">เครื่องมือ</button>
+          <button type="button" class="seg-btn" id="modeChatBtn" data-view-mode="chat" title="หน้าแชท AI Agent">แชท AI</button>
+        </div>
+        <!-- Legacy hidden switch kept for compatibility -->
+        <button class="icon-btn view-switch-btn" id="viewModeBtn" hidden>
+          <span class="btn-label" id="viewModeLabel">แชท AI</span>
         </button>
-        <select class="mode-select chat-only" id="speedMode" title="เลือกโหมดความเร็ว/ความฉลาดของ AI">
-          <option value="auto" selected>✨ อัตโนมัติ</option>
-          <option value="fast">⚡ เร็ว</option>
-          <option value="balanced">⚖️ กลาง</option>
-          <option value="smart">🧠 ฉลาด</option>
-        </select>
-        <button class="icon-btn" id="editSettingsBtn" title="ตั้งค่าการตัดต่อ & โหมดแชท">
-          <span class="btn-label">⚙</span>
-        </button>
+
         <button class="icon-btn chat-only" id="newChatBtn" title="เริ่มแชทใหม่ (ประหยัด Token)">
-          <span class="btn-label">＋ ใหม่</span>
+          <span class="btn-label">+ ใหม่</span>
+        </button>
+
+        <button class="icon-btn icon-only" id="editSettingsBtn" title="ตั้งค่าการตัดต่อ & ระบบ">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
         </button>
       </div>
     </header>
 
+    <!-- 2. Subtle Context Strip -->
     <div class="context-bar" id="contextBar">
-      <span id="premiereContextText">Premiere Pro: กำลังตรวจสอบ...</span>
+      <div class="context-left">
+        <svg class="ctx-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8h20M8 4v4M16 4v4"/>
+        </svg>
+        <span id="premiereContextText">Premiere Pro: กำลังตรวจสอบ...</span>
+      </div>
       <div class="context-right">
         <span class="preset-badge" id="activePresetBadge" hidden title="Preset งานเดิมที่กำลังอ้างอิงอยู่ (คลิกเพื่อจัดการ)"></span>
-        <span class="token-badge" id="sessionTokenBadge" title="จำนวน Token สะสมในห้องแชทนี้">0 tok</span>
-        <button class="mini-refresh" id="refreshCtxBtn" title="รีเฟรชข้อมูลโปรเจกต์">↻</button>
-      </div>
-    </div>
-
-    <!-- Toolkit-First Main View (Default clean 2-column card UI) -->
-    <section class="toolkit-view" id="toolkitView">
-      <div class="toolkit-hero">
-        <button class="hero-rough-btn" id="heroPipelineBtn" title="เปิดเมนูตัดหยาบอัตโนมัติ 1-Click (0 Token)">
-          <div class="hero-rough-text">
-            <span class="hero-rough-title">🚀 ตัดหยาบอัตโนมัติ (1-Click)</span>
-            <span class="hero-rough-sub">VAD → คลีนเสียง → Crossfade • สำรองก่อนตัดอัตโนมัติ</span>
-          </div>
-          <span class="hero-rough-cta">▶ เลือก/รัน</span>
+        <span class="token-badge chat-only" id="sessionTokenBadge" title="จำนวน Token สะสมในห้องแชทนี้">0 tok</span>
+        <button class="mini-refresh" id="refreshCtxBtn" title="รีเฟรชข้อมูลโปรเจกต์">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
+          </svg>
         </button>
       </div>
-
-      <div class="toolkit-tabs">
-        <button class="tk-tab active" data-tk-tab="cut">✂️ ตัดต่อ</button>
-        <button class="tk-tab" data-tk-tab="audio">🔊 เสียง</button>
-        <button class="tk-tab" data-tk-tab="sub">💬 ซับ/AI</button>
-        <button class="tk-tab" data-tk-tab="project">🗂️ โปรเจกต์</button>
-      </div>
-
-      <div class="toolkit-grid-wrap">
-        <div class="toolkit-grid active" data-tk-pane="cut">
-          <button class="tool-card instant-btn" data-action="localVadCut">
-            <span class="tc-title">🎯 ตัดเสียงแทรก</span>
-            <span class="tc-desc">Silero VAD แยกเสียงพูด</span>
-          </button>
-          <button class="tool-card instant-btn" data-action="localJumpcut">
-            <span class="tc-title">✂️ ตัดเงียบทิ้ง</span>
-            <span class="tc-desc">Jump-Cut อัตโนมัติ</span>
-          </button>
-          <button class="tool-card instant-btn" data-action="localFillers">
-            <span class="tc-title">🗣️ ตัดเอ่อ/อ่า</span>
-            <span class="tc-desc">Marker / ตัดคลิป / ล้างซับ</span>
-          </button>
-          <button class="tool-card" data-open-drawer="takes">
-            <span class="tc-title">🔁 จับเทคซ้ำ</span>
-            <span class="tc-desc">เหลือเฉพาะเทคสุดท้าย</span>
-          </button>
-          <button class="tool-card instant-btn" data-action="quickPunchInZoom">
-            <span class="tc-title">🔍 ซูมสลับคัต</span>
-            <span class="tc-desc">สลับ 100% / ค่าที่ตั้งไว้</span>
-          </button>
-          <button class="tool-card" data-open-drawer="split">
-            <span class="tc-title">🎞️ แบ่งพาร์ท/ตอน</span>
-            <span class="tc-desc">Marker + Subsequence</span>
-          </button>
-        </div>
-
-        <div class="toolkit-grid" data-tk-pane="audio">
-          <button class="tool-card" data-open-drawer="audioCeiling">
-            <span class="tc-title">🎚️ คุมเสียง</span>
-            <span class="tc-desc">ตั้งค่าเพดาน dB ไม่ให้เสียงเกิน</span>
-          </button>
-          <button class="tool-card" data-open-drawer="cleanAudio">
-            <span class="tc-title">🧼 คลีนเสียง</span>
-            <span class="tc-desc">โหมดเร็ว / Studio ล้างหนัก</span>
-          </button>
-          <button class="tool-card instant-btn" data-action="quickAddAudioCrossfade">
-            <span class="tc-title">✨ Crossfade รอยต่อ</span>
-            <span class="tc-desc">กันเสียงแป๊ะทุกรอยตัด</span>
-          </button>
-          <button class="tool-card instant-btn" data-action="localBeats">
-            <span class="tc-title">🎵 Beat Markers</span>
-            <span class="tc-desc">ปัก Marker ตามจังหวะเพลง</span>
-          </button>
-          <button class="tool-card instant-btn" data-action="localSilence">
-            <span class="tc-title">🚨 เช็ก Dead Air</span>
-            <span class="tc-desc">หาช่วงเงียบยาว >3 วิ</span>
-          </button>
-        </div>
-
-        <div class="toolkit-grid" data-tk-pane="sub">
-          <button class="tool-card" data-open-drawer="srt">
-            <span class="tc-title">💬 ทำซับ SRT</span>
-            <span class="tc-desc">Gemini Audio • วาง Timeline ทันที</span>
-          </button>
-          <button class="tool-card" data-open-drawer="search">
-            <span class="tc-title">🔎 ค้นคำพูด</span>
-            <span class="tc-desc">คลิกเด้ง Playhead ทันที</span>
-          </button>
-          <button class="tool-card" data-open-drawer="proof">
-            <span class="tc-title">✍️ ตรวจคำผิด .srt</span>
-            <span class="tc-desc">คลังคำ 0 Token + AI</span>
-          </button>
-          <button class="tool-card instant-btn ai-card" data-prompt="ช่วยดูโครงสร้าง Timeline และสรุปไอเดีย YouTube Chapters (พร้อมช่วงเวลา) ให้หน่อย" hidden>
-            <span class="tc-title">📑 YouTube Chapters</span>
-            <span class="tc-desc">AI สรุปช่วงเวลาบท</span>
-          </button>
-          <button class="tool-card instant-btn ai-card" data-prompt="ช่วยเช็ก Timeline ปัจจุบันและแนะนำช่วงที่น่าตัดทำคลิปสั้น (Shorts/TikTok) ให้หน่อย" hidden>
-            <span class="tc-title">📱 คัดคลิปสั้น</span>
-            <span class="tc-desc">AI คัดช่วง Shorts/Reels</span>
-          </button>
-        </div>
-
-        <div class="toolkit-grid" data-tk-pane="project">
-          <button class="tool-card" data-open-drawer="preset">
-            <span class="tc-title">📂 Preset งานเดิม</span>
-            <span class="tc-desc">ดูดสเปก / สร้างซ้ำ 1 คลิก</span>
-          </button>
-          <button class="tool-card instant-btn" data-action="quickAutoSortBins">
-            <span class="tc-title">🗂️ จัดไฟล์เข้า Bin</span>
-            <span class="tc-desc">แยกประเภทไฟล์อัตโนมัติ</span>
-          </button>
-          <button class="tool-card instant-btn" data-action="quickInspectTimeline">
-            <span class="tc-title">📊 สรุป Timeline</span>
-            <span class="tc-desc">ดูแทร็กและจำนวนคลิป</span>
-          </button>
-          <button class="tool-card instant-btn" data-action="quickCheckOfflineMedia">
-            <span class="tc-title">🔍 เช็กไฟล์ Offline</span>
-            <span class="tc-desc">ตรวจไฟล์หายก่อน Export</span>
-          </button>
-          <button class="tool-card instant-btn" data-action="quickSaveProject">
-            <span class="tc-title">💾 เซฟโปรเจกต์</span>
-            <span class="tc-desc">บันทึกทันที (0 Token)</span>
-          </button>
-          <button class="tool-card instant-btn" data-action="quickAddMarker">
-            <span class="tc-title">📍 ปัก Marker</span>
-            <span class="tc-desc">ปักตรง Playhead ปัจจุบัน</span>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <div class="toolkit-result-bar" id="toolkitResultBar">
-      <span>📋 ผลลัพธ์ล่าสุด</span>
-      <div class="toolkit-result-actions">
-        <button class="result-bar-btn" id="toolkitResultToggleBtn" title="ย่อ/กางกล่องผลลัพธ์">▾ ซ่อน</button>
-        <button class="result-bar-btn" id="toolkitResultClearBtn" title="ปิดและล้างกล่องผลลัพธ์">✕</button>
-      </div>
     </div>
 
-    <main class="messages" id="messages">
-      <div class="welcome" id="welcome">
-        <div class="welcome-icon">✦</div>
-        <h2>Antigravity Agent</h2>
-        <p>สั่งงานตัดต่อใน Premiere Pro ได้เลยจากตรงนี้</p>
-        <div class="quick-chips">
-          <button class="chip" data-prompt="ช่วยเช็กการเชื่อมต่อ Premiere Pro และสรุปข้อมูลโปรเจกต์ที่เปิดอยู่ตอนนี้ให้หน่อย">เช็กโปรเจกต์ปัจจุบัน</button>
-          <button class="chip" data-prompt="ช่วยดู Sequence ที่เปิดอยู่ตอนนี้ว่ามีกี่แทร็ก กี่คลิป และความยาวเท่าไหร่">ดูโครงสร้าง Timeline</button>
-          <button class="chip" data-prompt="ช่วยเช็กว่ามี Media ออฟไลน์หรือไฟล์ที่ไม่ได้ใช้งานในโปรเจกต์ไหม">เช็กไฟล์ Offline / ไม่ได้ใช้</button>
-          <button class="chip" data-prompt="ช่วยวางแผนจัด Bin ในโปรเจกต์นี้ให้เป็นระเบียบ (ยังไม่ต้องย้ายจริง ขอตรวจแผนก่อน)">วางแผนจัด Bin</button>
+    <!-- 3. Panel Body (Hosts Main Views + Full-Height Slide-Over Sheets without layout squish) -->
+    <div class="panel-body">
+
+      <!-- Toolkit-First Main View -->
+      <section class="toolkit-view" id="toolkitView">
+        <div class="toolkit-hero">
+          <button class="hero-rough-btn" id="heroPipelineBtn" title="เปิดเมนูตัดหยาบอัตโนมัติ 1-Click (0 Token)">
+            <div class="hero-rough-text">
+              <div class="hero-title-row">
+                <span class="hero-rough-title">ตัดหยาบอัตโนมัติ (1-Click)</span>
+                <span class="zero-pill">0 Token</span>
+              </div>
+              <span class="hero-rough-sub">VAD → คลีนเสียง → Crossfade • สำรองอัตโนมัติ</span>
+            </div>
+            <span class="hero-rough-cta">ตั้งค่า/รัน</span>
+          </button>
         </div>
-      </div>
-    </main>
 
-    <!-- Audio Ceiling Drawer -->
-    <div class="pipeline-drawer preset-drawer" id="audioCeilingDrawer" hidden>
-      <div class="pipeline-header">
-        <span class="pipeline-title">🎚️ คุมระดับเสียงสูงสุด <small>(0 Token • ตั้งค่าเองได้)</small></span>
-        <button class="pipeline-close" id="audioCeilingCloseBtn" title="ปิด">✕</button>
-      </div>
-      <div class="split-input-row" style="justify-content:space-between;">
-        <span class="split-unit">เพดานเสียงสูงสุด (ไม่เกิน):</span>
-        <div style="display:flex;align-items:center;gap:5px;">
-          <input type="number" id="audioCeilingInput" class="preset-input small" min="-24" max="-1" step="1" value="-6" />
-          <span class="split-unit">dB</span>
+        <div class="toolkit-tabs-wrap">
+          <div class="toolkit-tabs">
+            <button class="tk-tab active" data-tk-tab="cut">ตัดต่อ</button>
+            <button class="tk-tab" data-tk-tab="audio">เสียง</button>
+            <button class="tk-tab" data-tk-tab="sub">ซับ/AI</button>
+            <button class="tk-tab" data-tk-tab="project">โปรเจกต์</button>
+          </div>
         </div>
-      </div>
-      <div class="db-preset-row">
-        <button class="db-chip" data-db="-3">-3 dB</button>
-        <button class="db-chip" data-db="-6">-6 dB (สีเหลือง)</button>
-        <button class="db-chip" data-db="-9">-9 dB</button>
-        <button class="db-chip" data-db="-12">-12 dB</button>
-      </div>
-      <div class="pipeline-footer">
-        <span class="pipeline-note">กดเฉพาะจุดที่เกิน (Auto Keyframe) • ส่วนอื่นดังเท่าเดิม</span>
-        <button class="pipeline-run-btn" id="runAudioCeilingBtn">▶ เริ่มคุมเสียง</button>
-      </div>
-    </div>
 
-    <!-- Subtitle SRT Drawer (Gemini Audio / Whisper) -->
-    <div class="pipeline-drawer preset-drawer" id="srtDrawer" hidden>
-      <div class="pipeline-header">
-        <span class="pipeline-title">💬 ทำซับ SRT <small>(ทดสอบเอนจินถอดเสียง)</small></span>
-        <button class="pipeline-close" id="srtCloseBtn" title="ปิด">✕</button>
-      </div>
-      <div class="split-mode-row">
-        <label class="split-radio"><input type="radio" name="srtEngine" value="gemini" checked /> ✨ Gemini Audio (แนะนำ)</label>
-        <label class="split-radio"><input type="radio" name="srtEngine" value="whisper" /> 🖥️ Whisper Local</label>
-      </div>
-      <div id="srtGeminiOpts" style="display:flex;flex-direction:column;gap:7px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-          <span class="split-unit" id="srtGeminiKeyStatus">🔑 Gemini API Key: กำลังเช็ก...</span>
-          <button type="button" class="preset-mini-btn" id="srtGetKeyBtn" title="เปิดหน้าขอ Gemini API Key ฟรี">🔗 ขอ Key ฟรี</button>
+        <div class="toolkit-grid-wrap">
+          <!-- Tab: Cut -->
+          <div class="toolkit-grid active" data-tk-pane="cut">
+            <button class="tool-card instant-btn" data-action="localVadCut">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></svg>
+                <span class="tc-tag">รันเลย</span>
+              </div>
+              <span class="tc-title">ตัดเสียงแทรก</span>
+              <span class="tc-desc">Silero VAD แยกเสียงพูด</span>
+            </button>
+            <button class="tool-card instant-btn" data-action="localJumpcut">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+                <span class="tc-tag">รันเลย</span>
+              </div>
+              <span class="tc-title">ตัดเงียบทิ้ง</span>
+              <span class="tc-desc">Jump-Cut อัตโนมัติ</span>
+            </button>
+            <button class="tool-card instant-btn" data-action="localFillers">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                <span class="tc-tag">รันเลย</span>
+              </div>
+              <span class="tc-title">ตัดเอ่อ / อ่า</span>
+              <span class="tc-desc">Marker / ตัดคลิป / ล้างซับ</span>
+            </button>
+            <button class="tool-card" data-open-drawer="takes">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+                <svg class="tc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </div>
+              <span class="tc-title">จับเทคซ้ำ</span>
+              <span class="tc-desc">เหลือเฉพาะเทคสุดท้าย</span>
+            </button>
+            <button class="tool-card instant-btn" data-action="quickPunchInZoom">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                <span class="tc-tag">รันเลย</span>
+              </div>
+              <span class="tc-title">ซูมสลับคัต</span>
+              <span class="tc-desc">สลับ 100% / ค่าที่ตั้งไว้</span>
+            </button>
+            <button class="tool-card" data-open-drawer="split">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="3" width="20" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+                <svg class="tc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </div>
+              <span class="tc-title">แบ่งพาร์ท/ตอน</span>
+              <span class="tc-desc">Marker + Subsequence</span>
+            </button>
+          </div>
+
+          <!-- Tab: Audio -->
+          <div class="toolkit-grid" data-tk-pane="audio">
+            <button class="tool-card" data-open-drawer="audioCeiling">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                <svg class="tc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </div>
+              <span class="tc-title">คุมเพดานเสียง</span>
+              <span class="tc-desc">ตั้งค่า dB ไม่ให้เสียงเกิน</span>
+            </button>
+            <button class="tool-card" data-open-drawer="cleanAudio">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+                <svg class="tc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </div>
+              <span class="tc-title">คลีนเสียง</span>
+              <span class="tc-desc">โหมดเร็ว / Studio ล้างหนัก</span>
+            </button>
+            <button class="tool-card instant-btn" data-action="quickAddAudioCrossfade">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18 20 6M4 6l16 12"/></svg>
+                <span class="tc-tag">รันเลย</span>
+              </div>
+              <span class="tc-title">Crossfade รอยต่อ</span>
+              <span class="tc-desc">กันเสียงแป๊ะทุกรอยตัด</span>
+            </button>
+            <button class="tool-card instant-btn" data-action="localBeats">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                <span class="tc-tag">รันเลย</span>
+              </div>
+              <span class="tc-title">Beat Markers</span>
+              <span class="tc-desc">ปัก Marker ตามจังหวะเพลง</span>
+            </button>
+            <button class="tool-card instant-btn" data-action="localSilence">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span class="tc-tag">รันเลย</span>
+              </div>
+              <span class="tc-title">เช็ก Dead Air</span>
+              <span class="tc-desc">หาช่วงเงียบยาว &gt;3 วิ</span>
+            </button>
+          </div>
+
+          <!-- Tab: Sub & AI -->
+          <div class="toolkit-grid" data-tk-pane="sub">
+            <button class="tool-card" data-open-drawer="srt">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></svg>
+                <svg class="tc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </div>
+              <span class="tc-title">ทำซับ SRT</span>
+              <span class="tc-desc">Gemini Audio • วาง Timeline</span>
+            </button>
+            <button class="tool-card" data-open-drawer="search">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <svg class="tc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </div>
+              <span class="tc-title">ค้นคำพูด</span>
+              <span class="tc-desc">คลิกเด้ง Playhead ทันที</span>
+            </button>
+            <button class="tool-card" data-open-drawer="proof">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 20 9-9-4-4-9 9v4h4Z"/><path d="M16 7 20 11"/></svg>
+                <svg class="tc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </div>
+              <span class="tc-title">ตรวจคำผิด .srt</span>
+              <span class="tc-desc">คลังคำ 0 Token + AI</span>
+            </button>
+            <button class="tool-card instant-btn ai-card" data-prompt="ช่วยดูโครงสร้าง Timeline และสรุปไอเดีย YouTube Chapters (พร้อมช่วงเวลา) ให้หน่อย" hidden>
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+                <span class="tc-ai-pill">AI</span>
+              </div>
+              <span class="tc-title">YouTube Chapters</span>
+              <span class="tc-desc">สรุปช่วงเวลาบทอัตโนมัติ</span>
+            </button>
+            <button class="tool-card instant-btn ai-card" data-prompt="ช่วยเช็ก Timeline ปัจจุบันและแนะนำช่วงที่น่าตัดทำคลิปสั้น (Shorts/TikTok) ให้หน่อย" hidden>
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                <span class="tc-ai-pill">AI</span>
+              </div>
+              <span class="tc-title">คัดคลิปสั้น</span>
+              <span class="tc-desc">คัดช่วง Shorts / Reels</span>
+            </button>
+          </div>
+
+          <!-- Tab: Project -->
+          <div class="toolkit-grid" data-tk-pane="project">
+            <button class="tool-card" data-open-drawer="preset">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
+                <svg class="tc-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </div>
+              <span class="tc-title">Preset งานเดิม</span>
+              <span class="tc-desc">ดูดสเปก / สร้างซ้ำ 1 คลิก</span>
+            </button>
+            <button class="tool-card instant-btn" data-action="quickAutoSortBins">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                <span class="tc-tag">รันเลย</span>
+              </div>
+              <span class="tc-title">จัดไฟล์เข้า Bin</span>
+              <span class="tc-desc">แยกประเภทไฟล์อัตโนมัติ</span>
+            </button>
+            <button class="tool-card instant-btn" data-action="quickInspectTimeline">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                <span class="tc-tag">รันเลย</span>
+              </div>
+              <span class="tc-title">สรุป Timeline</span>
+              <span class="tc-desc">ดูแทร็กและจำนวนคลิป</span>
+            </button>
+            <button class="tool-card instant-btn" data-action="quickCheckOfflineMedia">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2Z"/><path d="M12 13v4M12 9h.01"/></svg>
+                <span class="tc-tag">รันเลย</span>
+              </div>
+              <span class="tc-title">เช็กไฟล์ Offline</span>
+              <span class="tc-desc">ตรวจไฟล์หายก่อน Export</span>
+            </button>
+            <button class="tool-card instant-btn" data-action="quickSaveProject">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                <span class="tc-tag">รันเลย</span>
+              </div>
+              <span class="tc-title">เซฟโปรเจกต์</span>
+              <span class="tc-desc">บันทึกทันที (0 Token)</span>
+            </button>
+            <button class="tool-card instant-btn" data-action="quickAddMarker">
+              <div class="tc-top">
+                <svg class="tc-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span class="tc-tag">รันเลย</span>
+              </div>
+              <span class="tc-title">ปัก Marker</span>
+              <span class="tc-desc">ปักตรง Playhead ปัจจุบัน</span>
+            </button>
+          </div>
         </div>
-        <input type="password" id="srtGeminiKeyInput" class="preset-input" placeholder="วาง Gemini API Key (บันทึกไว้ในเครื่องครั้งเดียว)" autocomplete="off" />
-        <label class="pipe-check"><input type="checkbox" id="srtUseStudioClean" checked /> 🧼 ใช้เสียงคลีน Studio ก่อนถอดซับ (ลดนอยส์/ดึงเสียงเบา)</label>
-        <label class="pipe-check"><input type="checkbox" id="srtEcoSpeed" /> ⏩ โหมดประหยัดพิเศษ 1.2x (ประหยัดโทเคนเพิ่ม ~17% • เหมาะกับคลิปพูดช้า)</label>
-        <label class="pipe-check"><input type="checkbox" id="srtForceRefresh" /> 🔄 ถอดเสียงใหม่ทั้งหมด (ไม่ใช้ Master Cache เดิม)</label>
-        <div class="split-mode-row" style="margin-top:2px;">
-          <label class="split-radio"><input type="radio" name="srtRange" value="120" checked /> 🧪 ทดสอบ 2 นาทีแรก (~10 วิ)</label>
-          <label class="split-radio"><input type="radio" name="srtRange" value="0" /> 🎬 ถอดทั้งคลิป</label>
+      </section>
+
+      <!-- Compact Status Toast Bar (in Toolkit mode) -->
+      <div class="toolkit-result-bar" id="toolkitResultBar">
+        <div class="result-bar-left">
+          <span class="result-bar-dot" id="toolkitResultDot"></span>
+          <span class="result-bar-label" id="toolkitResultLabel">ผลลัพธ์ล่าสุด</span>
         </div>
-      </div>
-      <div class="pipeline-footer">
-        <span class="pipeline-note" id="srtDrawerHint">ส่งเสียงช่วงละ 2 นาทีให้ Gemini 3.5 Flash Lite แล้ว Import .srt เข้า Project</span>
-        <button class="pipeline-run-btn" id="runSrtBtn">▶ เริ่มทำซับ SRT</button>
-      </div>
-    </div>
-
-    <!-- Clean Audio 2-Mode Drawer -->
-    <div class="pipeline-drawer preset-drawer" id="cleanAudioDrawer" hidden>
-      <div class="pipeline-header">
-        <span class="pipeline-title">🧼 คลีนเสียง 2 โหมด <small>(0 Token)</small></span>
-        <button class="pipeline-close" id="cleanAudioCloseBtn" title="ปิด">✕</button>
-      </div>
-      <div class="split-mode-row">
-        <label class="split-radio"><input type="radio" name="cleanMode" value="fast" checked /> ⚡ โหมดเร็ว (DeNoise)</label>
-        <label class="split-radio"><input type="radio" name="cleanMode" value="studio" /> 🧠 ล้างหนัก (Studio → A2)</label>
-      </div>
-      <div class="split-input-row" style="justify-content:space-between;">
-        <span class="split-unit">ระดับความแรง:</span>
-        <div class="db-preset-row" style="margin:0;">
-          <button class="db-chip clean-str-chip" data-str="light">เบา</button>
-          <button class="db-chip clean-str-chip active" data-str="medium">กลาง</button>
-          <button class="db-chip clean-str-chip" data-str="heavy">หนัก</button>
-        </div>
-      </div>
-      <div class="pipeline-footer">
-        <span class="pipeline-note" id="cleanAudioModeHint">แปะ DeNoise บน Timeline ทันที (ไม่สร้างไฟล์ใหม่)</span>
-        <button class="pipeline-run-btn" id="runCleanAudioBtn">▶ เริ่มคลีนเสียง</button>
-      </div>
-    </div>
-
-    <!-- 1-Click GitHub Feedback Drawer -->
-    <div class="pipeline-drawer preset-drawer" id="feedbackDrawer" hidden>
-      <div class="pipeline-header">
-        <span class="pipeline-title">💬 ส่งฟีดแบก / แจ้งบั๊ก <small>(GitHub Issues • 1-Click)</small></span>
-        <button class="pipeline-close" id="feedbackCloseBtn" title="ปิด">✕</button>
-      </div>
-      <div class="split-mode-row">
-        <label class="split-radio"><input type="radio" name="fbType" value="bug" checked /> 🐛 เจอบั๊ก</label>
-        <label class="split-radio"><input type="radio" name="fbType" value="enhancement" /> 💡 ขอฟีเจอร์</label>
-        <label class="split-radio"><input type="radio" name="fbType" value="feedback" /> ⭐ ติชม</label>
-      </div>
-      <input type="text" id="fbTitleInput" class="preset-input" placeholder="หัวข้อสั้นๆ (เช่น กดแบ่งตอนแล้วไม่สร้าง Bin)" />
-      <textarea id="fbBodyInput" class="preset-textarea" rows="3" placeholder="รายละเอียดเพิ่มเติม (ระบบจะแนบข้อมูลเวอร์ชัน & สถานะ Premiere ให้อัตโนมัติ)"></textarea>
-      <div class="pipeline-footer">
-        <span class="pipeline-note">เปิดหน้า GitHub ที่กรอกข้อมูลไว้พร้อมกด Create</span>
-        <button class="pipeline-run-btn" id="fbSendBtn">🚀 ส่งไป GitHub</button>
-      </div>
-    </div>
-
-    <!-- Edit Settings Drawer -->
-    <div class="pipeline-drawer preset-drawer" id="editSettingsDrawer" hidden>
-      <div class="pipeline-header">
-        <span class="pipeline-title">⚙️ ตั้งค่าการตัดต่อ <small>(0 Token)</small></span>
-        <button class="pipeline-close" id="editSettingsCloseBtn" title="ปิด">✕</button>
-      </div>
-      <div class="settings-grid">
-        <label class="setting-field">
-          <span>เว้นหายใจตอนตัดเงียบ (วิ)</span>
-          <input type="number" id="setPadSec" class="preset-input small" min="0.02" max="0.40" step="0.02" value="0.10" />
-        </label>
-        <label class="setting-field">
-          <span>ซูมสลับคัต (%)</span>
-          <input type="number" id="setZoomScale" class="preset-input small" min="104" max="135" step="1" value="112" />
-        </label>
-        <label class="setting-field">
-          <span>ความไว VAD (0.3–0.8)</span>
-          <input type="number" id="setVadThresh" class="preset-input small" min="0.25" max="0.85" step="0.05" value="0.50" />
-        </label>
-        <label class="setting-field">
-          <span>เงียบขั้นต่ำ VAD (ms)</span>
-          <input type="number" id="setVadMinMs" class="preset-input small" min="250" max="1500" step="50" value="500" />
-        </label>
-        <label class="setting-field">
-          <span>ความไว Beat (1.1–2.0)</span>
-          <input type="number" id="setBeatSens" class="preset-input small" min="1.10" max="2.00" step="0.05" value="1.35" />
-        </label>
-        <label class="setting-field">
-          <span>เพดานเสียงสูงสุด (dB)</span>
-          <input type="number" id="setAudioCeilingDb" class="preset-input small" min="-24" max="-1" step="1" value="-6" />
-        </label>
-      </div>
-      <label class="pipe-check"><input type="checkbox" id="setAutoBackup" checked /> 🛡️ สำรอง Sequence ก่อนตัดอัตโนมัติ (99_Backup)</label>
-      <div class="settings-toggles-row">
-        <label class="pipe-check"><input type="checkbox" id="contextToggleCheck" checked /> แนบข้อมูลโปรเจกต์ (Ctx)</label>
-        <label class="pipe-check"><input type="checkbox" id="oneShotToggleCheck" /> ไม่จำแชทเก่า (1-Shot)</label>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:3px;">
-        <span class="split-unit">🗣️ คำฟุ่มเฟือย/คำติดปากที่ต้องการตัด (คั่นด้วยจุลภาค):</span>
-        <textarea id="setFillerWords" class="preset-textarea" rows="2" placeholder="เอ่อ, อ่า, อืม, แบบว่า, ก็คือ, คือแบบ, อย่างเงี้ย..."></textarea>
-      </div>
-      <div class="pipeline-footer">
-        <span class="pipeline-note" id="editSettingsNote">บันทึกอัตโนมัติในเครื่อง</span>
-        <div class="preset-actions">
-          <button class="preset-mini-btn" id="editSettingsResetBtn">รีเซ็ต</button>
-          <button class="pipeline-run-btn" id="editSettingsSaveBtn">💾 บันทึกค่า</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Repeated Takes Remover Drawer -->
-    <div class="pipeline-drawer preset-drawer" id="takesDrawer" hidden>
-      <div class="pipeline-header">
-        <span class="pipeline-title">🔁 จับเทคพูดซ้ำ <small>(0 Token • เหลือเฉพาะเทคสุดท้าย)</small></span>
-        <button class="pipeline-close" id="takesCloseBtn" title="ปิด">✕</button>
-      </div>
-      <div class="split-input-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
-        <input type="file" id="takesSrtFile" accept=".srt,.vtt" class="split-file-input" />
-        <span class="split-unit">ไม่ต้องเลือกไฟล์ก็ได้หากมีซับบน Timeline / Project Panel แล้ว (แปลงเวลา Timeline ที่ตัดแล้วอัตโนมัติ)</span>
-      </div>
-      <div class="settings-grid">
-        <label class="setting-field">
-          <span>ความคล้ายขั้นต่ำ (%)</span>
-          <input type="number" id="takesSimInput" class="preset-input small" min="40" max="90" step="5" value="60" />
-        </label>
-        <label class="setting-field">
-          <span>ห่างกันไม่เกิน (วิ)</span>
-          <input type="number" id="takesGapInput" class="preset-input small" min="10" max="120" step="5" value="35" />
-        </label>
-      </div>
-      <div class="pipeline-footer">
-        <span class="pipeline-note">แสดงรายการให้ตรวจก่อนปัก Marker หรือตัดจริง</span>
-        <button class="pipeline-run-btn" id="runTakesBtn">🔍 สแกนหาเทคซ้ำ</button>
-      </div>
-    </div>
-
-    <!-- Spoken Word Search Drawer -->
-    <div class="pipeline-drawer preset-drawer" id="searchDrawer" hidden>
-      <div class="pipeline-header">
-        <span class="pipeline-title">🔎 ค้นหาคำพูด → เด้ง Playhead <small>(0 Token)</small></span>
-        <button class="pipeline-close" id="searchCloseBtn" title="ปิด">✕</button>
-      </div>
-      <div class="preset-top-row">
-        <input type="text" id="searchQueryInput" class="preset-input" placeholder="พิมพ์คำที่ต้องการค้นหาในซับ..." />
-        <button class="preset-mini-btn" id="searchReloadBtn" title="โหลดซับจาก Timeline / Project Panel">↻ โหลดซับ</button>
-      </div>
-      <div class="split-input-row" style="justify-content:space-between;">
-        <input type="file" id="searchSrtFile" accept=".srt,.vtt" class="split-file-input" />
-        <span class="split-unit" id="searchSourceNote">ยังไม่ได้โหลดซับ</span>
-      </div>
-      <div class="search-results" id="searchResultsList"></div>
-    </div>
-
-    <!-- 2-Layer Subtitle Proofreader Drawer -->
-    <div class="pipeline-drawer preset-drawer" id="proofDrawer" hidden>
-      <div class="pipeline-header">
-        <span class="pipeline-title">✍️ ตรวจคำผิดซับ .srt <small>(คง Timestamp 100%)</small></span>
-        <button class="pipeline-close" id="proofCloseBtn" title="ปิด">✕</button>
-      </div>
-      <div class="split-input-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
-        <input type="file" id="proofSrtFile" accept=".srt,.vtt" class="split-file-input" />
-        <span class="split-unit">ไม่ต้องเลือกไฟล์ก็ได้หาก Import `.srt` อยู่ใน Project Panel แล้ว</span>
-      </div>
-      <textarea id="proofGlossaryInput" class="preset-textarea" rows="3" placeholder="ชั้น 1 คลังคำแก้ประจำ (0 Token — บรรทัดละ 1 คำ เช่น:&#10;พาสี = ภาษี&#10;พรีเมียโปร = Premiere Pro)"></textarea>
-      <div class="pipeline-footer">
-        <span class="pipeline-note" id="proofStatusNote">แสดงรายการแก้ (เดิม → ใหม่) ก่อนบันทึก</span>
-        <div class="preset-actions">
-          <button class="preset-mini-btn" id="proofSaveGlossaryBtn" title="บันทึกคลังคำแก้ประจำ">💾 คลังคำ</button>
-          <button class="preset-mini-btn" id="proofRunZeroBtn" title="แก้คำผิดด้วยคลังคำศัพท์ประจำ (0 Token)">⚡ 0 Token</button>
-          <button class="pipeline-run-btn" id="proofRunAiBtn" title="ตรวจคำผิดด้วยคลังคำ + AI คง Timestamp 100%">🧠 ตรวจ AI</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Project Presets & Reference Memory Drawer -->
-    <div class="pipeline-drawer preset-drawer" id="presetDrawer" hidden>
-      <div class="pipeline-header">
-        <span class="pipeline-title">📂 อ้างอิงจากงานเดิม <small>(Presets & Reference)</small></span>
-        <button class="pipeline-close" id="presetCloseBtn" title="ปิด">✕</button>
-      </div>
-      <div class="preset-top-row">
-        <select id="presetSelect" class="preset-select">
-          <option value="">-- สร้างใหม่ / เลือก Preset --</option>
-        </select>
-        <button class="preset-mini-btn" id="presetCaptureBtn" title="ดูดขนาด Sequence + รายชื่อ Bin จากโปรเจกต์นี้">📥 ดูดสเปกนี้</button>
-        <button class="preset-mini-btn danger" id="presetDeleteBtn" title="ลบ Preset ที่เลือก">🗑</button>
-      </div>
-      <div class="preset-grid">
-        <input type="text" id="presetNameInput" class="preset-input" placeholder="ชื่อ Preset (เช่น ติวภาษี, ลูกค้า A)" />
-        <div class="preset-res-row">
-          <input type="number" id="presetWidthInput" class="preset-input small" placeholder="1920" />
-          <span>×</span>
-          <input type="number" id="presetHeightInput" class="preset-input small" placeholder="1080" />
-        </div>
-      </div>
-      <input type="text" id="presetBinsInput" class="preset-input" placeholder="Bin (คั่นด้วยจุลภาค เช่น 01_Footage, 02_Audio, 03_Graphics, 06_Parts)" />
-      <textarea id="presetAssetsInput" class="preset-textarea" rows="2" placeholder="Path ไฟล์/โฟลเดอร์ Asset ประจำงาน (Intro/Logo/เพลง/LUT — บรรทัดละ 1 path, ไม่บังคับ)"></textarea>
-      <textarea id="presetStyleInput" class="preset-textarea" rows="2" placeholder="บรีฟสไตล์งานเดิม / ตัวอย่างชื่อตอน EP ก่อนหน้า (AI จะอ้างอิงอัตโนมัติ)"></textarea>
-      <input type="text" id="presetGlossaryInput" class="preset-input" placeholder="คำศัพท์เฉพาะประจำงาน (เช่น ชื่ออาจารย์, ชื่อแบรนด์, ศัพท์เทคนิค)" />
-      <div class="pipeline-footer">
-        <span class="pipeline-note" id="presetStatusNote">0 Token สำหรับ Apply • แนบสไตล์ให้ AI อัตโนมัติ</span>
-        <div class="preset-actions">
-          <button class="preset-mini-btn" id="presetSaveBtn">💾 บันทึก</button>
-          <button class="pipeline-run-btn" id="presetApplyBtn">✅ ใช้งานกับงานนี้</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Auto Split Parts & Episodes Drawer -->
-    <div class="pipeline-drawer split-drawer" id="splitDrawer" hidden>
-      <div class="pipeline-header">
-        <span class="pipeline-title">🎞️ แบ่งพาร์ท / แบ่งตอน <small>(Auto Split)</small></span>
-        <button class="pipeline-close" id="splitCloseBtn" title="ปิด">✕</button>
-      </div>
-      <div class="split-mode-row">
-        <label class="split-radio"><input type="radio" name="splitMode" value="minutes" checked /> ⏱️ ตอนละ (นาที)</label>
-        <label class="split-radio"><input type="radio" name="splitMode" value="count" /> 🔢 แบ่งเป็น (ตอน)</label>
-        <label class="split-radio"><input type="radio" name="splitMode" value="srt" /> 📄 ซับ Timeline / .srt (AI)</label>
-      </div>
-      <div class="split-input-row" id="splitNumericRow">
-        <input type="number" id="splitValueInput" class="split-num-input" value="15" min="1" max="180" step="1" />
-        <span class="split-unit" id="splitUnitLabel">นาที / ตอน (0 Token • ลงรอยต่อคลิป/ช่วงเงียบอัตโนมัติ)</span>
-      </div>
-      <div class="split-input-row" id="splitSrtRow" hidden style="flex-direction:column;align-items:flex-start;gap:5px;">
-        <input type="file" id="splitSrtFile" accept=".srt,.vtt,.txt" class="split-file-input" />
-        <span class="split-unit">ไม่ต้องเลือกไฟล์ก็ได้หากมีซับบน Timeline / ในโปรเจกต์แล้ว • ถ้าเป็น .srt ไฟล์ดิบจะแปลงเวลาให้ตรง Timeline ที่ตัดแล้วอัตโนมัติ</span>
-      </div>
-      <div class="pipeline-steps">
-        <label class="pipe-check"><input type="checkbox" id="splitAddMarkers" checked /> 📍 ปัก Marker สีบน Timeline</label>
-        <label class="pipe-check"><input type="checkbox" id="splitCreateSubs" checked /> 🗂️ สร้าง Subsequence ใน Bin 06_Parts</label>
-      </div>
-      <div class="pipeline-footer">
-        <span class="pipeline-note">แสดงแผนให้ตรวจก่อนแบ่งจริง</span>
-        <button class="pipeline-run-btn" id="runSplitPlanBtn">🔍 วางแผนแบ่งตอน</button>
-      </div>
-    </div>
-
-    <!-- Auto-Rough Cut 1-Click Pipeline Drawer -->
-    <div class="pipeline-drawer" id="pipelineDrawer" hidden>
-      <div class="pipeline-header">
-        <span class="pipeline-title">🚀 Auto-Rough Cut <small>(0 Token • 1-Click)</small></span>
-        <button class="pipeline-close" id="pipelineCloseBtn" title="ปิด">✕</button>
-      </div>
-      <div class="pipeline-steps">
-        <label class="pipe-check"><input type="checkbox" id="pipeVad" checked /> 1. 🎯 ตัดเสียงแทรก/เงียบ (VAD)</label>
-        <label class="pipe-check" hidden><input type="checkbox" id="pipeFillers" /> 2. 🗣️ ตัดเอ่อ/อ่า (Whisper GPU)</label>
-        <label class="pipe-check"><input type="checkbox" id="pipeDenoise" checked /> 3. 🧼 คลีนเสียง (DeNoise)</label>
-        <label class="pipe-check"><input type="checkbox" id="pipeCrossfade" checked /> 4. ✨ ใส่ Crossfade รอยต่อเสียง</label>
-        <label class="pipe-check"><input type="checkbox" id="pipeSrt" checked /> 5. 💬 ทำซับ SRT (Whisper GPU)</label>
-      </div>
-      <div class="pipeline-footer">
-        <span class="pipeline-note">รันต่อเนื่องบน Timeline ปัจจุบัน</span>
-        <button class="pipeline-run-btn" id="runPipelineBtn">▶ เริ่มรัน Pipeline</button>
-      </div>
-    </div>
-
-    <!-- Tabbed 0-Token Toolbar -->
-    <div class="toolbar-dock" id="toolbarDock">
-      <div class="tool-tabs">
-        <div class="tool-tab-group">
-          <button class="tool-tab active" data-tab="cut">✂️ ตัดต่อ</button>
-          <button class="tool-tab" data-tab="audio">🔊 เสียง</button>
-          <button class="tool-tab" data-tab="sub">💬 ซับ/AI</button>
-          <button class="tool-tab" data-tab="project">🗂️ โปรเจกต์</button>
-        </div>
-        <div class="tool-tabs-right">
-          <button class="pipeline-trigger-btn" id="pipelineToggleBtn" title="รันตัดหยาบครบชุดในคลิกเดียว (0 Token)">🚀 ตัดหยาบ</button>
-          <button class="toolbar-fold-btn" id="toolbarFoldBtn" title="พับ/กางแถบเครื่องมือ">▾</button>
+        <div class="toolkit-result-actions">
+          <button class="result-bar-btn expand-btn" id="toolkitResultExpandBtn" title="เปิดดูรายงาน / Error เต็มจอ (ไม่มีปุ่มบัง)">ดูเต็มจอ</button>
+          <button class="result-bar-btn" id="toolkitResultToggleBtn" title="ย่อ/กางกล่องผลลัพธ์">▾ ซ่อน</button>
+          <button class="result-bar-btn" id="toolkitResultClearBtn" title="ปิดและล้างกล่องผลลัพธ์">✕</button>
         </div>
       </div>
 
-      <div class="instant-bar tool-pane active" data-pane="cut" title="คำสั่งตัดต่อบนเครื่อง (0 Token)">
-        <button class="instant-btn" data-action="localVadCut">🎯 ตัดเสียงแทรก</button>
-        <button class="instant-btn" data-action="localJumpcut">✂️ ตัดเงียบ</button>
-        <button class="instant-btn" data-action="localFillers" title="สแกนคำว่า เอ่อ/อ่า จาก Master SRT → ปัก Marker สีส้ม / ตัดคลิป+ซิงก์ซับ / ล้างเฉพาะซับ">🗣️ ตัดเอ่อ/อ่า</button>
-        <button class="instant-btn" id="takesToggleBtn" title="จับเทคพูดซ้ำจากซับ → ปัก Marker แดง หรือตัดเทคเก่าทิ้ง (0 Token)">🔁 เทคซ้ำ</button>
-        <button class="instant-btn" data-action="quickPunchInZoom">🔍 ซูมสลับ</button>
-        <button class="instant-btn" id="splitToggleBtn" title="แบ่งพาร์ท / แบ่งตอนอัตโนมัติ">🎞️ แบ่งตอน</button>
-        <button class="instant-btn" data-action="quickAddMarker">📍 Marker</button>
+      <!-- Messages / Chat Area -->
+      <main class="messages" id="messages">
+        <div class="welcome" id="welcome">
+          <div class="welcome-icon">✦</div>
+          <h2>Antigravity Agent</h2>
+          <p>สั่งงานตัดต่อใน Premiere Pro หรือพิมพ์คำสั่งด่วนได้เลย</p>
+          <div class="quick-chips">
+            <button class="chip" data-prompt="ช่วยเช็กการเชื่อมต่อ Premiere Pro และสรุปข้อมูลโปรเจกต์ที่เปิดอยู่ตอนนี้ให้หน่อย">เช็กโปรเจกต์ปัจจุบัน</button>
+            <button class="chip" data-prompt="ช่วยดู Sequence ที่เปิดอยู่ตอนนี้ว่ามีกี่แทร็ก กี่คลิป และความยาวเท่าไหร่">ดูโครงสร้าง Timeline</button>
+            <button class="chip" data-prompt="ช่วยเช็กว่ามี Media ออฟไลน์หรือไฟล์ที่ไม่ได้ใช้งานในโปรเจกต์ไหม">เช็กไฟล์ Offline / ไม่ได้ใช้</button>
+            <button class="chip" data-prompt="ช่วยวางแผนจัด Bin ในโปรเจกต์นี้ให้เป็นระเบียบ (ยังไม่ต้องย้ายจริง ขอตรวจแผนก่อน)">วางแผนจัด Bin</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- ==================== FULL-HEIGHT SLIDE-OVER SHEETS ==================== -->
+
+      <!-- Full-Height Report / Error Viewer Sheet (Zero Button Overlap, Screenshot-Ready) -->
+      <div class="pipeline-drawer report-sheet" id="reportSheet" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="reportCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title" id="reportSheetTitle">รายละเอียดรายงาน</span>
+          <span class="report-badge" id="reportBadge">รายงาน</span>
+        </div>
+        <div class="sheet-body">
+          <div class="report-summary-box" id="reportSummaryBox">
+            <div class="report-headline" id="reportHeadline">ผลลัพธ์การทำงานล่าสุด</div>
+            <div class="report-meta" id="reportMeta">Antigravity v2.3.0</div>
+          </div>
+          <div class="report-log-wrap">
+            <div class="report-log-caption">ข้อความเต็ม (แคปหน้าจอได้ครบ ไม่มีปุ่มบัง)</div>
+            <pre class="report-log-pre" id="reportLogPre"></pre>
+          </div>
+        </div>
+        <div class="pipeline-footer sheet-footer-actions">
+          <button type="button" class="preset-mini-btn flex-1" id="copyReportBtn">คัดลอกข้อความทั้งหมด</button>
+          <button type="button" class="pipeline-run-btn flex-1 ai-primary" id="reportGithubBtn">แจ้งบั๊ก GitHub</button>
+        </div>
       </div>
 
-      <div class="instant-bar tool-pane" data-pane="audio" title="คำสั่งจัดการเสียงบนเครื่อง (0 Token)">
-        <button class="instant-btn" id="audioCeilingToggleBtn" title="คุมระดับเสียงสูงสุดไม่ให้เกินค่า dB ที่ตั้งเอง (0 Token)">🎚️ คุมเสียง</button>
-        <button class="instant-btn" id="cleanAudioToggleBtn" title="เลือกคลีนเสียงไว DeNoise หรือ Studio ล้างเสียงหนักลงแทร็ก A2 (0 Token)">🧼 คลีนเสียง</button>
-        <button class="instant-btn" data-action="quickAddAudioCrossfade">✨ Crossfade</button>
-        <button class="instant-btn" data-action="localBeats">🎵 Beat Markers</button>
-        <button class="instant-btn" data-action="localSilence" title="ปัก Marker ช่วงเงียบผิดปกติเกิน 3 วินาทีทั่วทั้งไทม์ไลน์ (0 Token)">🚨 เช็ก Dead Air</button>
+      <!-- Audio Ceiling Sheet -->
+      <div class="pipeline-drawer preset-drawer" id="audioCeilingDrawer" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="audioCeilingCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title">คุมเพดานเสียงสูงสุด <small>0 Token</small></span>
+          <span class="header-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="sheet-card">
+            <div class="split-input-row" style="justify-content:space-between;">
+              <span class="field-label">เพดานเสียงสูงสุด (ไม่เกิน)</span>
+              <div style="display:flex;align-items:center;gap:5px;">
+                <input type="number" id="audioCeilingInput" class="preset-input small" min="-24" max="-1" step="1" value="-6" />
+                <span class="split-unit">dB</span>
+              </div>
+            </div>
+            <div class="db-preset-row">
+              <button class="db-chip" data-db="-3">-3 dB</button>
+              <button class="db-chip" data-db="-6">-6 dB (แนะนำ)</button>
+              <button class="db-chip" data-db="-9">-9 dB</button>
+              <button class="db-chip" data-db="-12">-12 dB</button>
+            </div>
+          </div>
+          <p class="sheet-helper">กดเฉพาะจุดที่ดังเกินเพดานด้วย Auto Keyframe ส่วนอื่นของคลิปดังชัดเท่าเดิม 100%</p>
+        </div>
+        <div class="pipeline-footer">
+          <button class="pipeline-run-btn full-cta" id="runAudioCeilingBtn">เริ่มคุมเสียง</button>
+        </div>
       </div>
 
-      <div class="instant-bar tool-pane" data-pane="sub" title="ซับไตเติลและคำสั่งช่วยคิด">
-        <button class="instant-btn" id="srtToggleBtn" title="ทำซับ SRT (ดึงจากแคช 0 Token หรือถอดด้วย Gemini Audio)">💬 ทำซับ SRT</button>
-        <button class="instant-btn" id="searchToggleBtn" title="ค้นหาคำพูดจากซับแล้วคลิกเด้ง Playhead ทันที (0 Token)">🔎 ค้นคำพูด</button>
-        <button class="instant-btn" id="proofToggleBtn" title="ตรวจคำผิดไฟล์ .srt (คลังคำ 0 Token + AI คง Timestamp 100%)">✍️ ตรวจคำผิด</button>
-        <button class="instant-btn ai-btn" data-prompt="ช่วยดูโครงสร้าง Timeline และสรุปไอเดีย YouTube Chapters (พร้อมช่วงเวลา) ให้หน่อย" hidden>📑 Chapters</button>
-        <button class="instant-btn ai-btn" data-prompt="ช่วยเช็ก Timeline ปัจจุบันและแนะนำช่วงที่น่าตัดทำคลิปสั้น (Shorts/TikTok) ให้หน่อย" hidden>📱 คลิปสั้น</button>
+      <!-- Subtitle SRT Sheet (Gemini Audio / Whisper) -->
+      <div class="pipeline-drawer preset-drawer" id="srtDrawer" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="srtCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title">ทำซับ SRT</span>
+          <span class="header-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="split-mode-row segmented-radio">
+            <label class="split-radio"><input type="radio" name="srtEngine" value="gemini" checked /><span>Gemini Audio (แนะนำ)</span></label>
+            <label class="split-radio"><input type="radio" name="srtEngine" value="whisper" /><span>Whisper Local</span></label>
+          </div>
+          <div id="srtGeminiOpts" class="sheet-stack">
+            <div class="sheet-card">
+              <div class="row-between">
+                <span class="split-unit" id="srtGeminiKeyStatus">Gemini API Key: กำลังเช็ก...</span>
+                <button type="button" class="preset-mini-btn" id="srtGetKeyBtn" title="เปิดหน้าขอ Gemini API Key ฟรี">ขอ Key ฟรี</button>
+              </div>
+              <input type="password" id="srtGeminiKeyInput" class="preset-input" placeholder="วาง Gemini API Key (บันทึกไว้ในเครื่องครั้งเดียว)" autocomplete="off" />
+            </div>
+            <label class="toggle-card">
+              <div class="toggle-copy">
+                <span class="toggle-title">ใช้เสียงคลีน Studio ก่อนถอดซับ</span>
+                <span class="toggle-sub">ลดนอยส์และดึงเสียงพูดเบาให้ชัดขึ้น</span>
+              </div>
+              <input type="checkbox" id="srtUseStudioClean" checked class="toggle-input" />
+              <span class="toggle-track"></span>
+            </label>
+            <label class="toggle-card">
+              <div class="toggle-copy">
+                <span class="toggle-title">โหมดประหยัดพิเศษ 1.2x</span>
+                <span class="toggle-sub">ประหยัดโทเคนเพิ่ม ~17% เหมาะกับคลิปพูดช้า</span>
+              </div>
+              <input type="checkbox" id="srtEcoSpeed" class="toggle-input" />
+              <span class="toggle-track"></span>
+            </label>
+            <label class="toggle-card">
+              <div class="toggle-copy">
+                <span class="toggle-title">ถอดเสียงใหม่ทั้งหมด</span>
+                <span class="toggle-sub">ไม่ใช้ Master Cache เดิม</span>
+              </div>
+              <input type="checkbox" id="srtForceRefresh" class="toggle-input" />
+              <span class="toggle-track"></span>
+            </label>
+            <div class="split-mode-row segmented-radio">
+              <label class="split-radio"><input type="radio" name="srtRange" value="120" checked /><span>ทดสอบ 2 นาทีแรก</span></label>
+              <label class="split-radio"><input type="radio" name="srtRange" value="0" /><span>ถอดทั้งคลิป</span></label>
+            </div>
+          </div>
+        </div>
+        <div class="pipeline-footer vertical-footer">
+          <span class="pipeline-note" id="srtDrawerHint">ส่งเสียงช่วงละ 2 นาทีให้ Gemini Audio แล้ว Import .srt เข้า Project</span>
+          <button class="pipeline-run-btn full-cta" id="runSrtBtn">เริ่มทำซับ SRT</button>
+        </div>
       </div>
 
-      <div class="instant-bar tool-pane" data-pane="project" title="คำสั่งจัดการโปรเจกต์บนเครื่อง (0 Token)">
-        <button class="instant-btn" id="presetToggleBtn" title="บันทึก/อ้างอิงสเปกและสไตล์จากงานเดิม">📂 Preset งานเดิม</button>
-        <button class="instant-btn" data-action="quickInspectTimeline">📊 Timeline</button>
-        <button class="instant-btn" data-action="quickAutoSortBins">🗂️ จัด Bin</button>
-        <button class="instant-btn" data-action="quickCheckOfflineMedia">🔍 Offline</button>
-        <button class="instant-btn" data-action="quickSaveProject">💾 เซฟ</button>
+      <!-- Clean Audio 2-Mode Sheet -->
+      <div class="pipeline-drawer preset-drawer" id="cleanAudioDrawer" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="cleanAudioCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title">คลีนเสียง 2 โหมด <small>0 Token</small></span>
+          <span class="header-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="split-mode-row segmented-radio">
+            <label class="split-radio"><input type="radio" name="cleanMode" value="fast" checked /><span>โหมดเร็ว (DeNoise)</span></label>
+            <label class="split-radio"><input type="radio" name="cleanMode" value="studio" /><span>ล้างหนัก (Studio → A2)</span></label>
+          </div>
+          <div class="sheet-card">
+            <div class="split-input-row" style="justify-content:space-between;">
+              <span class="field-label">ระดับความแรง</span>
+              <div class="db-preset-row" style="margin:0;">
+                <button class="db-chip clean-str-chip" data-str="light">เบา</button>
+                <button class="db-chip clean-str-chip active" data-str="medium">กลาง</button>
+                <button class="db-chip clean-str-chip" data-str="heavy">หนัก</button>
+              </div>
+            </div>
+          </div>
+          <p class="sheet-helper" id="cleanAudioModeHint">แปะ DeNoise บน Timeline ทันที (ไม่สร้างไฟล์ใหม่)</p>
+        </div>
+        <div class="pipeline-footer">
+          <button class="pipeline-run-btn full-cta" id="runCleanAudioBtn">เริ่มคลีนเสียง</button>
+        </div>
       </div>
-    </div>
 
+      <!-- 1-Click GitHub Feedback Sheet -->
+      <div class="pipeline-drawer preset-drawer" id="feedbackDrawer" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="feedbackCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title">แจ้งบั๊ก / ฟีดแบก</span>
+          <span class="header-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="split-mode-row segmented-radio">
+            <label class="split-radio"><input type="radio" name="fbType" value="bug" checked /><span>เจอบั๊ก</span></label>
+            <label class="split-radio"><input type="radio" name="fbType" value="enhancement" /><span>ขอฟีเจอร์</span></label>
+            <label class="split-radio"><input type="radio" name="fbType" value="feedback" /><span>ติชม</span></label>
+          </div>
+          <input type="text" id="fbTitleInput" class="preset-input" placeholder="หัวข้อสั้นๆ (เช่น กดแบ่งตอนแล้วไม่สร้าง Bin)" />
+          <textarea id="fbBodyInput" class="preset-textarea" rows="5" placeholder="รายละเอียดเพิ่มเติม (ระบบจะแนบข้อมูลเวอร์ชัน & สถานะ Premiere ให้อัตโนมัติ)"></textarea>
+        </div>
+        <div class="pipeline-footer vertical-footer">
+          <span class="pipeline-note">เปิดหน้า GitHub Issues ที่กรอกข้อมูลไว้พร้อมกดส่ง</span>
+          <button class="pipeline-run-btn full-cta" id="fbSendBtn">ส่งไป GitHub</button>
+        </div>
+      </div>
+
+      <!-- Edit Settings Sheet (Grouped into 3 Clean Tabs) -->
+      <div class="pipeline-drawer preset-drawer" id="editSettingsDrawer" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="editSettingsCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title">ตั้งค่า</span>
+          <span class="header-spacer"></span>
+        </div>
+        <div class="settings-tabs-bar" id="settingsSubTabs">
+          <button type="button" class="s-tab active" data-stab="cut">ตัดต่อ</button>
+          <button type="button" class="s-tab" data-stab="audio">เสียง</button>
+          <button type="button" class="s-tab" data-stab="sys">AI & ระบบ</button>
+        </div>
+        <div class="sheet-body">
+          <div class="s-pane active" data-spane="cut">
+            <div class="sheet-card">
+              <label class="setting-field">
+                <span>เว้นหายใจตอนตัดเงียบ (วิ)</span>
+                <input type="number" id="setPadSec" class="preset-input small" min="0.02" max="0.40" step="0.02" value="0.10" />
+              </label>
+              <label class="setting-field">
+                <span>ซูมสลับคัต (%)</span>
+                <input type="number" id="setZoomScale" class="preset-input small" min="104" max="135" step="1" value="112" />
+              </label>
+            </div>
+            <div class="sheet-card">
+              <span class="field-label">คำฟุ่มเฟือย/คำติดปากที่ต้องการตัด (คั่นด้วยจุลภาค)</span>
+              <textarea id="setFillerWords" class="preset-textarea" rows="3" placeholder="เอ่อ, อ่า, อืม, แบบว่า, ก็คือ, คือแบบ, อย่างเงี้ย..."></textarea>
+            </div>
+          </div>
+
+          <div class="s-pane" data-spane="audio">
+            <div class="sheet-card">
+              <label class="setting-field">
+                <span>ความไว VAD (0.3–0.8)</span>
+                <input type="number" id="setVadThresh" class="preset-input small" min="0.25" max="0.85" step="0.05" value="0.50" />
+              </label>
+              <label class="setting-field">
+                <span>เงียบขั้นต่ำ VAD (ms)</span>
+                <input type="number" id="setVadMinMs" class="preset-input small" min="250" max="1500" step="50" value="500" />
+              </label>
+              <label class="setting-field">
+                <span>ความไว Beat (1.1–2.0)</span>
+                <input type="number" id="setBeatSens" class="preset-input small" min="1.10" max="2.00" step="0.05" value="1.35" />
+              </label>
+              <label class="setting-field">
+                <span>เพดานเสียงสูงสุด (dB)</span>
+                <input type="number" id="setAudioCeilingDb" class="preset-input small" min="-24" max="-1" step="1" value="-6" />
+              </label>
+            </div>
+          </div>
+
+          <div class="s-pane" data-spane="sys">
+            <label class="toggle-card">
+              <div class="toggle-copy">
+                <span class="toggle-title">สำรอง Sequence ก่อนตัด (99_Backup)</span>
+                <span class="toggle-sub">โคลนสำรองอัตโนมัติทุกครั้งก่อนตัด</span>
+              </div>
+              <input type="checkbox" id="setAutoBackup" checked class="toggle-input" />
+              <span class="toggle-track"></span>
+            </label>
+            <label class="toggle-card">
+              <div class="toggle-copy">
+                <span class="toggle-title">แนบข้อมูลโปรเจกต์ให้ AI (Ctx)</span>
+                <span class="toggle-sub">ช่วยให้ AI รู้จัก Sequence และแทร็กปัจจุบัน</span>
+              </div>
+              <input type="checkbox" id="contextToggleCheck" checked class="toggle-input" />
+              <span class="toggle-track"></span>
+            </label>
+            <label class="toggle-card">
+              <div class="toggle-copy">
+                <span class="toggle-title">ไม่จำแชทเก่า (1-Shot)</span>
+                <span class="toggle-sub">ประหยัดโทเคนสูงสุดเมื่อสั่งทีละคำสั่ง</span>
+              </div>
+              <input type="checkbox" id="oneShotToggleCheck" class="toggle-input" />
+              <span class="toggle-track"></span>
+            </label>
+            <button type="button" class="preset-mini-btn full-btn" id="feedbackToggleBtn" title="แจ้งบั๊กหรือเสนอฟีเจอร์ผ่าน GitHub Issues">แจ้งบั๊ก / เสนอฟีเจอร์ (GitHub Issues)</button>
+          </div>
+        </div>
+        <div class="pipeline-footer">
+          <span class="pipeline-note" id="editSettingsNote">บันทึกอัตโนมัติในเครื่อง</span>
+          <div class="preset-actions">
+            <button class="preset-mini-btn" id="editSettingsResetBtn">รีเซ็ต</button>
+            <button class="pipeline-run-btn" id="editSettingsSaveBtn">บันทึกค่า</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Repeated Takes Remover Sheet -->
+      <div class="pipeline-drawer preset-drawer" id="takesDrawer" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="takesCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title">จับเทคพูดซ้ำ <small>0 Token</small></span>
+          <span class="header-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="sheet-card">
+            <span class="field-label">ไฟล์ซับ (ไม่บังคับ)</span>
+            <input type="file" id="takesSrtFile" accept=".srt,.vtt" class="split-file-input" />
+            <span class="split-unit">ไม่ต้องเลือกไฟล์หากมีซับบน Timeline / Project Panel แล้ว</span>
+          </div>
+          <div class="sheet-card">
+            <label class="setting-field">
+              <span>ความคล้ายขั้นต่ำ (%)</span>
+              <input type="number" id="takesSimInput" class="preset-input small" min="40" max="90" step="5" value="60" />
+            </label>
+            <label class="setting-field">
+              <span>ห่างกันไม่เกิน (วิ)</span>
+              <input type="number" id="takesGapInput" class="preset-input small" min="10" max="120" step="5" value="35" />
+            </label>
+          </div>
+        </div>
+        <div class="pipeline-footer vertical-footer">
+          <span class="pipeline-note">แสดงรายการให้ตรวจก่อนปัก Marker หรือตัดจริง</span>
+          <button class="pipeline-run-btn full-cta" id="runTakesBtn">สแกนหาเทคซ้ำ</button>
+        </div>
+      </div>
+
+      <!-- Spoken Word Search Sheet -->
+      <div class="pipeline-drawer preset-drawer" id="searchDrawer" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="searchCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title">ค้นคำพูด → Playhead</span>
+          <span class="header-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="preset-top-row">
+            <input type="text" id="searchQueryInput" class="preset-input" placeholder="พิมพ์คำที่ต้องการค้นหาในซับ..." />
+            <button class="preset-mini-btn" id="searchReloadBtn" title="โหลดซับจาก Timeline / Project Panel">โหลดซับ</button>
+          </div>
+          <div class="sheet-card">
+            <div class="row-between">
+              <input type="file" id="searchSrtFile" accept=".srt,.vtt" class="split-file-input" />
+              <span class="split-unit" id="searchSourceNote">ยังไม่ได้โหลดซับ</span>
+            </div>
+          </div>
+          <div class="search-results" id="searchResultsList"></div>
+        </div>
+      </div>
+
+      <!-- 2-Layer Subtitle Proofreader Sheet -->
+      <div class="pipeline-drawer preset-drawer" id="proofDrawer" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="proofCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title">ตรวจคำผิดซับ .srt</span>
+          <span class="header-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="sheet-card">
+            <span class="field-label">ไฟล์ซับ .srt (ไม่บังคับ)</span>
+            <input type="file" id="proofSrtFile" accept=".srt,.vtt" class="split-file-input" />
+            <span class="split-unit">ไม่ต้องเลือกไฟล์หาก Import .srt อยู่ใน Project Panel แล้ว</span>
+          </div>
+          <div class="sheet-card">
+            <span class="field-label">ชั้น 1 คลังคำแก้ประจำ (0 Token — บรรทัดละ 1 คำ)</span>
+            <textarea id="proofGlossaryInput" class="preset-textarea" rows="4" placeholder="พาสี = ภาษี&#10;พรีเมียโปร = Premiere Pro"></textarea>
+          </div>
+        </div>
+        <div class="pipeline-footer vertical-footer">
+          <span class="pipeline-note" id="proofStatusNote">แสดงรายการแก้ (เดิม → ใหม่) ก่อนบันทึก • คง Timestamp 100%</span>
+          <div class="preset-actions full-row">
+            <button class="preset-mini-btn" id="proofSaveGlossaryBtn" title="บันทึกคลังคำแก้ประจำ">บันทึกคลังคำ</button>
+            <button class="preset-mini-btn" id="proofRunZeroBtn" title="แก้คำผิดด้วยคลังคำศัพท์ประจำ (0 Token)">แก้ 0 Token</button>
+            <button class="pipeline-run-btn flex-1" id="proofRunAiBtn" title="ตรวจคำผิดด้วยคลังคำ + AI คง Timestamp 100%">ตรวจ AI</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Project Presets & Reference Memory Sheet -->
+      <div class="pipeline-drawer preset-drawer" id="presetDrawer" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="presetCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title">Preset งานเดิม</span>
+          <span class="header-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="preset-top-row">
+            <select id="presetSelect" class="preset-select">
+              <option value="">-- สร้างใหม่ / เลือก Preset --</option>
+            </select>
+            <button class="preset-mini-btn" id="presetCaptureBtn" title="ดูดขนาด Sequence + รายชื่อ Bin จากโปรเจกต์นี้">ดูดสเปกนี้</button>
+            <button class="preset-mini-btn danger" id="presetDeleteBtn" title="ลบ Preset ที่เลือก">ลบ</button>
+          </div>
+          <div class="preset-grid">
+            <input type="text" id="presetNameInput" class="preset-input" placeholder="ชื่อ Preset (เช่น ติวภาษี, ลูกค้า A)" />
+            <div class="preset-res-row">
+              <input type="number" id="presetWidthInput" class="preset-input small" placeholder="1920" />
+              <span>×</span>
+              <input type="number" id="presetHeightInput" class="preset-input small" placeholder="1080" />
+            </div>
+          </div>
+          <input type="text" id="presetBinsInput" class="preset-input" placeholder="Bin (คั่นด้วยจุลภาค เช่น 01_Footage, 02_Audio, 03_Graphics, 06_Parts)" />
+          <textarea id="presetAssetsInput" class="preset-textarea" rows="2" placeholder="Path ไฟล์/โฟลเดอร์ Asset ประจำงาน (Intro/Logo/เพลง/LUT — บรรทัดละ 1 path)"></textarea>
+          <textarea id="presetStyleInput" class="preset-textarea" rows="2" placeholder="บรีฟสไตล์งานเดิม / ตัวอย่างชื่อตอน EP ก่อนหน้า (AI จะอ้างอิงอัตโนมัติ)"></textarea>
+          <input type="text" id="presetGlossaryInput" class="preset-input" placeholder="คำศัพท์เฉพาะประจำงาน (เช่น ชื่ออาจารย์, ชื่อแบรนด์, ศัพท์เทคนิค)" />
+        </div>
+        <div class="pipeline-footer vertical-footer">
+          <span class="pipeline-note" id="presetStatusNote">0 Token สำหรับ Apply • แนบสไตล์ให้ AI อัตโนมัติ</span>
+          <div class="preset-actions full-row">
+            <button class="preset-mini-btn" id="presetSaveBtn">บันทึก</button>
+            <button class="pipeline-run-btn flex-1" id="presetApplyBtn">ใช้งานกับงานนี้</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auto Split Parts & Episodes Sheet -->
+      <div class="pipeline-drawer split-drawer" id="splitDrawer" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="splitCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title">แบ่งพาร์ท / แบ่งตอน</span>
+          <span class="header-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="split-mode-row segmented-radio">
+            <label class="split-radio"><input type="radio" name="splitMode" value="minutes" checked /><span>ตอนละ (นาที)</span></label>
+            <label class="split-radio"><input type="radio" name="splitMode" value="count" /><span>จำนวนตอน</span></label>
+            <label class="split-radio"><input type="radio" name="splitMode" value="srt" /><span>จากซับ (AI)</span></label>
+          </div>
+          <div class="sheet-card" id="splitNumericRow">
+            <div class="split-input-row">
+              <input type="number" id="splitValueInput" class="split-num-input" value="15" min="1" max="180" step="1" />
+              <span class="split-unit" id="splitUnitLabel">นาที / ตอน (0 Token • ลงรอยต่อคลิป/ช่วงเงียบอัตโนมัติ)</span>
+            </div>
+          </div>
+          <div class="sheet-card" id="splitSrtRow" hidden>
+            <input type="file" id="splitSrtFile" accept=".srt,.vtt,.txt" class="split-file-input" />
+            <span class="split-unit">ไม่ต้องเลือกไฟล์หากมีซับบน Timeline / ในโปรเจกต์แล้ว</span>
+          </div>
+          <label class="toggle-card">
+            <div class="toggle-copy">
+              <span class="toggle-title">ปัก Marker สีบน Timeline</span>
+            </div>
+            <input type="checkbox" id="splitAddMarkers" checked class="toggle-input" />
+            <span class="toggle-track"></span>
+          </label>
+          <label class="toggle-card">
+            <div class="toggle-copy">
+              <span class="toggle-title">สร้าง Subsequence ใน Bin 06_Parts</span>
+            </div>
+            <input type="checkbox" id="splitCreateSubs" checked class="toggle-input" />
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+        <div class="pipeline-footer vertical-footer">
+          <span class="pipeline-note">แสดงแผนให้ตรวจก่อนแบ่งจริง</span>
+          <button class="pipeline-run-btn full-cta" id="runSplitPlanBtn">วางแผนแบ่งตอน</button>
+        </div>
+      </div>
+
+      <!-- Auto-Rough Cut 1-Click Pipeline Sheet -->
+      <div class="pipeline-drawer" id="pipelineDrawer" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="pipelineCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title">ตัดหยาบอัตโนมัติ <small>0 Token</small></span>
+          <span class="header-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <p class="sheet-helper">เลือกขั้นตอนที่ต้องการรันต่อเนื่องบน Sequence ปัจจุบัน (สำรองลง 99_Backup ก่อนตัดอัตโนมัติ)</p>
+          <label class="toggle-card">
+            <div class="toggle-copy">
+              <span class="toggle-title">1. ตัดเสียงแทรก/เงียบ (VAD)</span>
+              <span class="toggle-sub">Silero VAD บนเครื่อง</span>
+            </div>
+            <input type="checkbox" id="pipeVad" checked class="toggle-input" />
+            <span class="toggle-track"></span>
+          </label>
+          <label class="toggle-card" hidden>
+            <div class="toggle-copy">
+              <span class="toggle-title">2. ตัดเอ่อ/อ่า (Whisper GPU)</span>
+            </div>
+            <input type="checkbox" id="pipeFillers" class="toggle-input" />
+            <span class="toggle-track"></span>
+          </label>
+          <label class="toggle-card">
+            <div class="toggle-copy">
+              <span class="toggle-title">2. คลีนเสียง (DeNoise)</span>
+              <span class="toggle-sub">ลดเสียงรบกวนพื้นหลัง</span>
+            </div>
+            <input type="checkbox" id="pipeDenoise" checked class="toggle-input" />
+            <span class="toggle-track"></span>
+          </label>
+          <label class="toggle-card">
+            <div class="toggle-copy">
+              <span class="toggle-title">3. ใส่ Crossfade รอยต่อเสียง</span>
+              <span class="toggle-sub">กันเสียงแป๊ะระหว่างรอยตัด</span>
+            </div>
+            <input type="checkbox" id="pipeCrossfade" checked class="toggle-input" />
+            <span class="toggle-track"></span>
+          </label>
+          <label class="toggle-card">
+            <div class="toggle-copy">
+              <span class="toggle-title">4. ทำซับ SRT (Whisper GPU)</span>
+              <span class="toggle-sub">ถอดเสียงและ Import ลงโปรเจกต์</span>
+            </div>
+            <input type="checkbox" id="pipeSrt" checked class="toggle-input" />
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+        <div class="pipeline-footer">
+          <button class="pipeline-run-btn full-cta" id="runPipelineBtn">เริ่มรัน Pipeline</button>
+        </div>
+      </div>
+
+      <!-- Legacy Hidden Toolbar Dock (Kept hidden in DOM for 100% app.js trigger compatibility) -->
+      <div class="toolbar-dock" id="toolbarDock" hidden>
+        <div class="tool-tabs">
+          <div class="tool-tab-group">
+            <button class="tool-tab active" data-tab="cut">ตัดต่อ</button>
+            <button class="tool-tab" data-tab="audio">เสียง</button>
+            <button class="tool-tab" data-tab="sub">ซับ/AI</button>
+            <button class="tool-tab" data-tab="project">โปรเจกต์</button>
+          </div>
+          <div class="tool-tabs-right">
+            <button class="pipeline-trigger-btn" id="pipelineToggleBtn">ตัดหยาบ</button>
+            <button class="toolbar-fold-btn" id="toolbarFoldBtn">▾</button>
+          </div>
+        </div>
+        <div class="instant-bar tool-pane active" data-pane="cut">
+          <button class="instant-btn" data-action="localVadCut">ตัดเสียงแทรก</button>
+          <button class="instant-btn" data-action="localJumpcut">ตัดเงียบ</button>
+          <button class="instant-btn" data-action="localFillers">ตัดเอ่อ/อ่า</button>
+          <button class="instant-btn" id="takesToggleBtn">เทคซ้ำ</button>
+          <button class="instant-btn" data-action="quickPunchInZoom">ซูมสลับ</button>
+          <button class="instant-btn" id="splitToggleBtn">แบ่งตอน</button>
+          <button class="instant-btn" data-action="quickAddMarker">Marker</button>
+        </div>
+        <div class="instant-bar tool-pane" data-pane="audio">
+          <button class="instant-btn" id="audioCeilingToggleBtn">คุมเสียง</button>
+          <button class="instant-btn" id="cleanAudioToggleBtn">คลีนเสียง</button>
+          <button class="instant-btn" data-action="quickAddAudioCrossfade">Crossfade</button>
+          <button class="instant-btn" data-action="localBeats">Beat Markers</button>
+          <button class="instant-btn" data-action="localSilence">Dead Air</button>
+        </div>
+        <div class="instant-bar tool-pane" data-pane="sub">
+          <button class="instant-btn" id="srtToggleBtn">ทำซับ SRT</button>
+          <button class="instant-btn" id="searchToggleBtn">ค้นคำพูด</button>
+          <button class="instant-btn" id="proofToggleBtn">ตรวจคำผิด</button>
+          <button class="instant-btn ai-btn" data-prompt="ช่วยดูโครงสร้าง Timeline และสรุปไอเดีย YouTube Chapters (พร้อมช่วงเวลา) ให้หน่อย" hidden>Chapters</button>
+          <button class="instant-btn ai-btn" data-prompt="ช่วยเช็ก Timeline ปัจจุบันและแนะนำช่วงที่น่าตัดทำคลิปสั้น (Shorts/TikTok) ให้หน่อย" hidden>คลิปสั้น</button>
+        </div>
+        <div class="instant-bar tool-pane" data-pane="project">
+          <button class="instant-btn" id="presetToggleBtn">Preset งานเดิม</button>
+          <button class="instant-btn" data-action="quickInspectTimeline">Timeline</button>
+          <button class="instant-btn" data-action="quickAutoSortBins">จัด Bin</button>
+          <button class="instant-btn" data-action="quickCheckOfflineMedia">Offline</button>
+          <button class="instant-btn" data-action="quickSaveProject">เซฟ</button>
+        </div>
+      </div>
+
+    </div> <!-- /panel-body -->
+
+    <!-- 4. Slim Composer -->
     <footer class="composer">
       <div class="input-wrap">
         <textarea
           id="promptInput"
           rows="1"
-          placeholder="สั่งงาน Premiere Pro... (เช่น แบ่งตอนละ 15 นาที, ตัดเงียบ, จัด Bin)"
+          placeholder="สั่งงานด่วน... (เช่น 9:16, ซูม 112%, แบ่งตอนละ 15 นาที)"
         ></textarea>
         <button id="sendBtn" class="send-btn" title="ส่งข้อความ (Enter)">
           <span id="sendBtnIcon">↑</span>
         </button>
       </div>
-      <div class="composer-hint">
-        <span>Enter ส่ง • Shift+Enter ขึ้นบรรทัดใหม่</span>
-        <div class="hint-right">
-          <button class="hint-link-btn" id="feedbackToggleBtn" title="แจ้งบั๊กหรือเสนอฟีเจอร์ผ่าน GitHub Issues">💬 แจ้งบั๊ก / ฟีดแบก</button>
+      <div class="composer-hint chat-only">
+        <div class="composer-meta-left">
+          <select class="mode-select" id="speedMode" title="เลือกโหมดความเร็ว/ความฉลาดของ AI">
+            <option value="auto" selected>อัตโนมัติ</option>
+            <option value="fast">เร็ว</option>
+            <option value="balanced">กลาง</option>
+            <option value="smart">ฉลาด</option>
+          </select>
+          <span class="hint-text">Enter ส่ง • Shift+Enter ขึ้นบรรทัด</span>
         </div>
       </div>
     </footer>

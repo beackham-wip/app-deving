@@ -111,6 +111,21 @@
   const runSrtBtn = document.getElementById("runSrtBtn");
   const toolkitResultToggleBtn = document.getElementById("toolkitResultToggleBtn");
   const toolkitResultClearBtn = document.getElementById("toolkitResultClearBtn");
+  const toolkitResultExpandBtn = document.getElementById("toolkitResultExpandBtn");
+  const toolkitResultLabel = document.getElementById("toolkitResultLabel");
+  const modeToolsBtn = document.getElementById("modeToolsBtn");
+  const modeChatBtn = document.getElementById("modeChatBtn");
+  const reportSheet = document.getElementById("reportSheet");
+  const reportCloseBtn = document.getElementById("reportCloseBtn");
+  const reportSheetTitle = document.getElementById("reportSheetTitle");
+  const reportBadge = document.getElementById("reportBadge");
+  const reportSummaryBox = document.getElementById("reportSummaryBox");
+  const reportHeadline = document.getElementById("reportHeadline");
+  const reportMeta = document.getElementById("reportMeta");
+  const reportLogPre = document.getElementById("reportLogPre");
+  const copyReportBtn = document.getElementById("copyReportBtn");
+  const reportGithubBtn = document.getElementById("reportGithubBtn");
+  let lastReportState = { isError: false, headline: "ผลลัพธ์ล่าสุด", body: "", meta: "" };
   const setAutoBackup = document.getElementById("setAutoBackup");
   const setFillerWords = document.getElementById("setFillerWords");
   const searchToggleBtn = document.getElementById("searchToggleBtn");
@@ -471,8 +486,9 @@
   function createAssistantMessage() {
     hideWelcome();
     document.body.classList.add("has-toolkit-result");
-    document.body.classList.remove("result-dock-hidden");
+    document.body.classList.remove("result-dock-hidden", "has-toolkit-error");
     if (toolkitResultToggleBtn) toolkitResultToggleBtn.textContent = "▾ ซ่อน";
+    if (toolkitResultLabel) toolkitResultLabel.textContent = "กำลังทำงาน...";
     const wrap = document.createElement("div");
     wrap.className = "msg assistant";
 
@@ -665,6 +681,14 @@
         if (th) th.remove();
         this.rawText += chunk;
         bubble.innerHTML = renderMarkdown(this.rawText);
+        const firstLine = String(this.rawText || "").replace(/[#*`_]/g, "").trim().split(/\r?\n/)[0] || "ผลลัพธ์ล่าสุด";
+        lastReportState = {
+          isError: false,
+          headline: firstLine.slice(0, 80),
+          body: String(this.rawText || "").trim(),
+          meta: `v2.3.0 • ${premiereContextText ? premiereContextText.textContent : "Premiere Pro"} • ${new Date().toLocaleTimeString("th-TH")}`,
+        };
+        if (toolkitResultLabel) toolkitResultLabel.textContent = firstLine.slice(0, 56);
         scrollToBottom();
       },
       setMeta(text, isZeroToken = false) {
@@ -674,21 +698,46 @@
       },
       setError(errText) {
         stopProgressInternal();
+        const errStr = String(errText || "ไม่ทราบสาเหตุ");
         wrap.className = "msg assistant error";
-        bubble.textContent = `เกิดข้อผิดพลาด: ${errText}`;
+        bubble.textContent = `เกิดข้อผิดพลาด: ${errStr}`;
+        document.body.classList.add("has-toolkit-result", "has-toolkit-error");
+        const shortErr = errStr.split(/\r?\n/)[0].slice(0, 56);
+        if (toolkitResultLabel) toolkitResultLabel.textContent = `Error: ${shortErr}`;
+        lastReportState = {
+          isError: true,
+          headline: shortErr || "เกิดข้อผิดพลาดระหว่างทำงาน",
+          body: errStr,
+          meta: `v2.3.0 • ${premiereContextText ? premiereContextText.textContent : "Premiere Pro"} • ${new Date().toLocaleTimeString("th-TH")}`,
+        };
+
+        const btnRow = document.createElement("div");
+        btnRow.className = "error-btn-row";
+
+        const expandBtn = document.createElement("button");
+        expandBtn.className = "error-report-btn primary-expand";
+        expandBtn.textContent = "เปิดดู Error เต็มจอ";
+        expandBtn.addEventListener("click", () => openReportSheet(lastReportState));
+        btnRow.appendChild(expandBtn);
+
         const reportBtn = document.createElement("button");
         reportBtn.className = "error-report-btn";
-        reportBtn.textContent = "📤 แจ้งบั๊กนี้บน GitHub";
+        reportBtn.textContent = "แจ้งบั๊ก GitHub";
         reportBtn.addEventListener("click", () => {
           openGitHubIssue({
             type: "bug",
-            title: String(errText || "").slice(0, 65),
-            errorText: String(errText || ""),
+            title: errStr.slice(0, 65),
+            errorText: errStr,
           });
         });
-        bubble.appendChild(document.createElement("br"));
-        bubble.appendChild(reportBtn);
+        btnRow.appendChild(reportBtn);
+        bubble.appendChild(btnRow);
         scrollToBottom();
+
+        // Auto-open unobstructed Full-Height Error Sheet in Toolkit mode for clean screenshot/copy
+        if (document.body.classList.contains("mode-toolkit")) {
+          openReportSheet(lastReportState);
+        }
       }
     };
   }
@@ -2713,6 +2762,30 @@
     if (cleanAudioToggleBtn) cleanAudioToggleBtn.classList.remove("active");
     if (srtDrawer) srtDrawer.hidden = true;
     if (srtToggleBtn) srtToggleBtn.classList.remove("active");
+    if (reportSheet) reportSheet.hidden = true;
+  }
+
+  function openReportSheet(state) {
+    if (!reportSheet) return;
+    const s = state || lastReportState || { isError: false, headline: "ผลลัพธ์ล่าสุด", body: "", meta: "" };
+    closeAllDrawers();
+    if (reportSheetTitle) reportSheetTitle.textContent = s.isError ? "รายละเอียด Error" : "รายละเอียดรายงาน";
+    if (reportBadge) {
+      reportBadge.textContent = s.isError ? "Error" : "รายงาน";
+      reportBadge.classList.toggle("is-error", Boolean(s.isError));
+    }
+    if (reportSummaryBox) reportSummaryBox.classList.toggle("is-error", Boolean(s.isError));
+    if (reportHeadline) reportHeadline.textContent = s.headline || (s.isError ? "เกิดข้อผิดพลาด" : "ผลลัพธ์ล่าสุด");
+    if (reportMeta) reportMeta.textContent = s.meta || `v2.3.0 • ${premiereContextText ? premiereContextText.textContent : "Premiere Pro"}`;
+    if (reportLogPre) {
+      let bodyText = s.body || "";
+      if (!bodyText && messagesEl) {
+        const lastBubble = messagesEl.querySelector(".msg.assistant:last-child .bubble");
+        if (lastBubble) bodyText = lastBubble.innerText || lastBubble.textContent || "";
+      }
+      reportLogPre.textContent = bodyText || "ยังไม่มีรายละเอียดข้อความ";
+    }
+    reportSheet.hidden = false;
   }
 
   function renderPresetsUI() {
@@ -3810,12 +3883,80 @@
   // Toolkit-First <-> AI Chat View Switcher
   function setUiViewMode(mode) {
     const isToolkit = mode !== "chat";
+    closeAllDrawers();
     document.body.classList.toggle("mode-toolkit", isToolkit);
+    if (modeToolsBtn) modeToolsBtn.classList.toggle("active", isToolkit);
+    if (modeChatBtn) modeChatBtn.classList.toggle("active", !isToolkit);
     if (viewModeLabel) {
-      viewModeLabel.textContent = isToolkit ? "💬 แชท AI" : "🧰 เครื่องมือ";
+      viewModeLabel.textContent = isToolkit ? "แชท AI" : "เครื่องมือ";
+    }
+    if (promptInput) {
+      promptInput.placeholder = isToolkit
+        ? "สั่งงานด่วน... (เช่น 9:16, ซูม 112%, แบ่งตอนละ 15 นาที)"
+        : "สั่งงาน AI Agent หรือพิมพ์คำสั่งด่วน...";
     }
     try { localStorage.setItem("agy_ui_view", isToolkit ? "toolkit" : "chat"); } catch (_) {}
     scrollToBottom();
+  }
+  if (modeToolsBtn) modeToolsBtn.addEventListener("click", () => setUiViewMode("toolkit"));
+  if (modeChatBtn) modeChatBtn.addEventListener("click", () => setUiViewMode("chat"));
+
+  // Settings Sub-Tabs (Cut / Audio / AI & System)
+  document.querySelectorAll("#settingsSubTabs .s-tab").forEach((tabBtn) => {
+    tabBtn.addEventListener("click", () => {
+      const target = tabBtn.getAttribute("data-stab");
+      document.querySelectorAll("#settingsSubTabs .s-tab").forEach((b) => b.classList.toggle("active", b === tabBtn));
+      document.querySelectorAll("#editSettingsDrawer .s-pane").forEach((pane) => {
+        pane.classList.toggle("active", pane.getAttribute("data-spane") === target);
+      });
+    });
+  });
+
+  // Report / Error Sheet Controls
+  if (reportCloseBtn) reportCloseBtn.addEventListener("click", () => closeAllDrawers());
+  if (toolkitResultExpandBtn) toolkitResultExpandBtn.addEventListener("click", () => openReportSheet(lastReportState));
+  if (copyReportBtn) {
+    copyReportBtn.addEventListener("click", () => {
+      const fullText = [
+        reportHeadline ? reportHeadline.textContent : "",
+        reportMeta ? reportMeta.textContent : "",
+        "",
+        reportLogPre ? reportLogPre.textContent : "",
+      ].join("\n").trim();
+      const markCopied = () => {
+        const orig = copyReportBtn.textContent;
+        copyReportBtn.textContent = "✓ คัดลอกแล้ว!";
+        setTimeout(() => { copyReportBtn.textContent = orig; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullText).then(markCopied).catch(() => {
+          const ta = document.createElement("textarea");
+          ta.value = fullText;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); } catch (_) {}
+          ta.remove();
+          markCopied();
+        });
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = fullText;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (_) {}
+        ta.remove();
+        markCopied();
+      }
+    });
+  }
+  if (reportGithubBtn) {
+    reportGithubBtn.addEventListener("click", () => {
+      openGitHubIssue({
+        type: "bug",
+        title: (lastReportState && lastReportState.headline) || "รายงานปัญหาจาก Panel",
+        errorText: (reportLogPre && reportLogPre.textContent) || "",
+      });
+    });
   }
   try {
     const savedView = localStorage.getItem("agy_ui_view");
@@ -3862,7 +4003,7 @@
   }
   if (toolkitResultClearBtn) {
     toolkitResultClearBtn.addEventListener("click", () => {
-      document.body.classList.remove("has-toolkit-result", "result-dock-hidden");
+      document.body.classList.remove("has-toolkit-result", "result-dock-hidden", "has-toolkit-error");
       if (toolkitResultToggleBtn) toolkitResultToggleBtn.textContent = "▾ ซ่อน";
     });
   }
