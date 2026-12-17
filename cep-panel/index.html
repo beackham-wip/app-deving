@@ -10,10 +10,10 @@
   <div class="app">
     <!-- 1. Compact Header -->
     <header class="header">
-      <div class="brand" id="brandInfo" title="Antigravity v2.3.0 • กำลังเชื่อมต่อ...">
+      <div class="brand" id="brandInfo" title="Antigravity v2.3.2 • กำลังเชื่อมต่อ...">
         <span class="status-dot" id="statusDot" title="Checking bridge..."></span>
         <div class="brand-text">
-          <span class="brand-title">Antigravity <small class="brand-ver">v2.3</small></span>
+          <span class="brand-title">Antigravity <small class="brand-ver" id="brandVer">v2.3.2</small></span>
           <span class="brand-sub" id="statusText">กำลังเชื่อมต่อ...</span>
         </div>
       </div>
@@ -31,6 +31,16 @@
 
         <button class="icon-btn chat-only" id="newChatBtn" title="เริ่มแชทใหม่ (ประหยัด Token)">
           <span class="btn-label">+ ใหม่</span>
+        </button>
+
+        <button class="icon-btn icon-only update-header-btn" id="updateOpenBtn" title="เช็ก / อัปเดตเวอร์ชันล่าสุด">
+          <svg class="update-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span class="update-pill-label" id="updatePillLabel">อัปเดต</span>
+          <span class="update-dot" id="updateDot" hidden></span>
         </button>
 
         <button class="icon-btn icon-only" id="editSettingsBtn" title="ตั้งค่าการตัดต่อ & ระบบ">
@@ -326,7 +336,7 @@
         <div class="sheet-body">
           <div class="report-summary-box" id="reportSummaryBox">
             <div class="report-headline" id="reportHeadline">ผลลัพธ์การทำงานล่าสุด</div>
-            <div class="report-meta" id="reportMeta">Antigravity v2.3.0</div>
+            <div class="report-meta" id="reportMeta">Antigravity v2.3.2</div>
           </div>
           <div class="report-log-wrap">
             <div class="report-log-caption">ข้อความเต็ม (แคปหน้าจอได้ครบ ไม่มีปุ่มบัง)</div>
@@ -567,6 +577,7 @@
               <input type="checkbox" id="oneShotToggleCheck" class="toggle-input" />
               <span class="toggle-track"></span>
             </label>
+            <button type="button" class="preset-mini-btn full-btn" id="settingsUpdateBtn" title="เช็กและอัปเดตเวอร์ชันล่าสุดจาก GitHub">อัปเดตเวอร์ชัน (v2.3.2)</button>
             <button type="button" class="preset-mini-btn full-btn" id="feedbackToggleBtn" title="แจ้งบั๊กหรือเสนอฟีเจอร์ผ่าน GitHub Issues">แจ้งบั๊ก / เสนอฟีเจอร์ (GitHub Issues)</button>
           </div>
         </div>
@@ -809,6 +820,53 @@
         </div>
         <div class="pipeline-footer">
           <button class="pipeline-run-btn full-cta" id="runPipelineBtn">เริ่มรัน Pipeline</button>
+        </div>
+      </div>
+
+      <!-- App Update Sheet (1-Click In-Panel Auto-Update) -->
+      <div class="pipeline-drawer preset-drawer" id="updateDrawer" hidden>
+        <div class="pipeline-header">
+          <button class="sheet-back-btn" id="updateCloseBtn" title="กลับ">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>กลับ</span>
+          </button>
+          <span class="pipeline-title">อัปเดตเวอร์ชัน</span>
+          <span class="header-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="sheet-card update-ver-card">
+            <div class="update-ver-row">
+              <div class="update-ver-col">
+                <span class="update-ver-k">เวอร์ชันปัจจุบัน</span>
+                <strong class="update-ver-v" id="updateCurrentVer">v2.3.2</strong>
+              </div>
+              <span class="update-ver-arrow">→</span>
+              <div class="update-ver-col">
+                <span class="update-ver-k">เวอร์ชันล่าสุด</span>
+                <strong class="update-ver-v accent" id="updateLatestVer">กำลังเช็ก...</strong>
+              </div>
+            </div>
+            <div class="update-badge-row">
+              <span class="update-state-badge" id="updateStateBadge">กำลังตรวจสอบจาก GitHub...</span>
+              <span class="update-date" id="updateReleasedAt"></span>
+            </div>
+          </div>
+
+          <div class="sheet-card" id="updateChangelogCard">
+            <span class="field-label">สิ่งใหม่ในเวอร์ชันล่าสุด</span>
+            <ul class="update-changelog-list" id="updateChangelogList">
+              <li>กำลังโหลดรายละเอียด...</li>
+            </ul>
+          </div>
+
+          <div class="sheet-card update-status-box" id="updateStatusBox" hidden>
+            <div class="update-status-text" id="updateStatusText">กำลังเตรียมอัปเดต...</div>
+            <button type="button" class="pipeline-run-btn full-cta" id="updateReloadBtn" hidden>รีโหลดหน้า Panel ทันที</button>
+          </div>
+        </div>
+        <div class="pipeline-footer">
+          <button type="button" class="preset-mini-btn" id="updateCheckBtn">เช็กใหม่</button>
+          <button type="button" class="pipeline-run-btn" id="updateApplyBtn">อัปเดตทันที (1-Click)</button>
         </div>
       </div>
 

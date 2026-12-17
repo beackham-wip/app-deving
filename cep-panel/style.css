@@ -1627,3 +1627,150 @@ body:not(.mode-toolkit) .send-btn {
   font-size: 10px;
   color: var(--text-muted);
 }
+
+/* ==================== In-Panel Update Button & Sheet ==================== */
+.update-header-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.update-header-btn .update-pill-label {
+  display: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.update-header-btn.has-update {
+  width: auto !important;
+  padding: 0 8px !important;
+  background: rgba(78, 142, 247, 0.18);
+  border-color: rgba(78, 142, 247, 0.65);
+  color: #cfe0ff;
+}
+
+.update-header-btn.has-update:hover {
+  background: rgba(78, 142, 247, 0.3);
+  color: #fff;
+}
+
+.update-header-btn.has-update .update-pill-label {
+  display: inline;
+}
+
+.update-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px var(--bg-panel, #1e2026);
+  animation: pulse 1.4s infinite ease-in-out;
+}
+
+.update-ver-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.update-ver-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.update-ver-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.update-ver-k {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.update-ver-v {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f2f4f8;
+}
+
+.update-ver-v.accent {
+  color: var(--accent);
+}
+
+.update-ver-arrow {
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+.update-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.update-state-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+}
+
+.update-state-badge.available {
+  background: rgba(78, 142, 247, 0.2);
+  color: #9dc2ff;
+}
+
+.update-state-badge.latest {
+  background: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+}
+
+.update-state-badge.error {
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+}
+
+.update-date {
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.update-changelog-list {
+  margin: 6px 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-main, #d8dde8);
+}
+
+.update-status-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-color: rgba(78, 142, 247, 0.45);
+  background: rgba(78, 142, 247, 0.08);
+}
+
+.update-status-text {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #e2ebff;
+  white-space: pre-line;
+}

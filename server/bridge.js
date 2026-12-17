@@ -1,4 +1,5 @@
 const http = require("http");
+const https = require("https");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -6,9 +7,14 @@ const { spawn, execFile, execFileSync } = require("child_process");
 
 const PORT = Number(process.env.PORT || 47821);
 const HOST = "127.0.0.1";
-const PANEL_DIR = path.resolve(__dirname, "..", "cep-panel");
+const ROOT_DIR = path.resolve(__dirname, "..");
+const PANEL_DIR = path.resolve(ROOT_DIR, "cep-panel");
 const LOCAL_MEDIA_PY = path.resolve(__dirname, "local_media.py");
-const DATA_DIR = path.resolve(__dirname, "..", "data");
+const DATA_DIR = path.resolve(ROOT_DIR, "data");
+const VERSION_FILE = path.join(ROOT_DIR, "version.json");
+const UPDATE_BAT = path.join(ROOT_DIR, "update.bat");
+const GITHUB_REPO = "beackham-wip/premiere-pro-agent-chat";
+const REMOTE_VERSION_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/version.json`;
 const PRESETS_FILE = path.join(DATA_DIR, "presets.json");
 const GLOSSARY_FILE = path.join(DATA_DIR, "glossary.json");
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
@@ -16,8 +22,147 @@ const SRT_CACHE_DIR = path.join(DATA_DIR, "srt_cache");
 const SRT_CACHE_INDEX = path.join(SRT_CACHE_DIR, "index.json");
 
 const SYSTEM_CHECK_TTL_MS = 15000;
+const UPDATE_CHECK_TTL_MS = 10 * 60 * 1000;
 let _systemCheckCache = { ts: 0, data: null };
 let _systemRepairInProgress = false;
+let _updateCheckCache = { ts: 0, data: null };
+let _selfUpdateInProgress = false;
+
+function readLocalVersionInfo() {
+  let version = "2.3.2";
+  let releasedAt = "";
+  let changelog = [];
+  try {
+    if (fs.existsSync(VERSION_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(VERSION_FILE, "utf8"));
+      if (parsed && parsed.version) version = String(parsed.version).trim();
+      if (parsed && parsed.releasedAt) releasedAt = String(parsed.releasedAt).trim();
+      if (parsed && Array.isArray(parsed.changelog)) changelog = parsed.changelog.map(String);
+    }
+  } catch (_) {}
+  return { version, releasedAt, changelog };
+}
+
+function compareSemver(a, b) {
+  const pa = String(a || "0.0.0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || "0.0.0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
+function fetchJsonHttps(url, timeoutMs = 7000) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      url,
+      {
+        headers: {
+          "User-Agent": "Antigravity-Premiere-Panel",
+          "Cache-Control": "no-cache",
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          fetchJsonHttps(res.headers.location, timeoutMs).then(resolve, reject);
+          return;
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          reject(new Error(`HTTP ${res.statusCode}`));
+          return;
+        }
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => { body += chunk; });
+        res.on("end", () => {
+          try {
+            resolve(JSON.parse(body));
+          } catch (e) {
+            reject(new Error("Invalid JSON from remote version.json"));
+          }
+        });
+      }
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error("Timeout checking update"));
+    });
+    req.on("error", reject);
+  });
+}
+
+async function checkForAppUpdate(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && _updateCheckCache.data && now - _updateCheckCache.ts < UPDATE_CHECK_TTL_MS) {
+    return _updateCheckCache.data;
+  }
+  const local = readLocalVersionInfo();
+  try {
+    const remote = await fetchJsonHttps(`${REMOTE_VERSION_URL}?t=${now}`, 7000);
+    const latestVersion = String((remote && remote.version) || local.version).trim();
+    const hasUpdate = compareSemver(latestVersion, local.version) > 0;
+    const data = {
+      ok: true,
+      currentVersion: local.version,
+      latestVersion,
+      hasUpdate,
+      releasedAt: String((remote && remote.releasedAt) || ""),
+      changelog: Array.isArray(remote && remote.changelog) ? remote.changelog.map(String) : [],
+      repoUrl: `https://github.com/${GITHUB_REPO}`,
+      canAutoUpdate: fs.existsSync(UPDATE_BAT),
+      updating: _selfUpdateInProgress,
+      checkedAt: new Date().toISOString(),
+    };
+    _updateCheckCache = { ts: now, data };
+    return data;
+  } catch (err) {
+    return {
+      ok: false,
+      currentVersion: local.version,
+      latestVersion: local.version,
+      hasUpdate: false,
+      changelog: [],
+      repoUrl: `https://github.com/${GITHUB_REPO}`,
+      canAutoUpdate: fs.existsSync(UPDATE_BAT),
+      updating: _selfUpdateInProgress,
+      error: String(err.message || err),
+      checkedAt: new Date().toISOString(),
+    };
+  }
+}
+
+function triggerSelfUpdate() {
+  if (_selfUpdateInProgress) {
+    return { ok: false, error: "กำลังอัปเดตอยู่แล้ว กรุณารอสักครู่..." };
+  }
+  if (!fs.existsSync(UPDATE_BAT)) {
+    return { ok: false, error: `ไม่พบไฟล์ update.bat ที่ ${UPDATE_BAT}` };
+  }
+  _selfUpdateInProgress = true;
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  const logFile = path.join(DATA_DIR, "last_update.log");
+  // Delay 1s so HTTP 200 response flushes cleanly before update.bat stops bridge.js
+  const cmdLine = `timeout /t 1 /nobreak >nul & call "${UPDATE_BAT}" --no-pause > "${logFile}" 2>&1`;
+  const child = spawn("cmd.exe", ["/d", "/c", cmdLine], {
+    cwd: ROOT_DIR,
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+  });
+  child.unref();
+  return {
+    ok: true,
+    started: true,
+    logFile,
+    message: "กำลังดาวน์โหลดเวอร์ชันล่าสุดและรีสตาร์ท Bridge Server...",
+  };
+}
 
 function getMcpPaths() {
   const appData = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
@@ -309,7 +454,10 @@ function getCachedSrtEntry(timelineKey) {
   if (!k) return null;
   const idx = loadSrtCacheIndex();
   const entry = idx[k];
-  if (!entry || !entry.srtPath || !fs.existsSync(entry.srtPath)) return null;
+  if (!entry) return null;
+  const hasPrimary = Boolean(entry.srtPath && fs.existsSync(entry.srtPath));
+  const hasBackup = Boolean(entry.cacheSrtPath && fs.existsSync(entry.cacheSrtPath));
+  if (!hasPrimary && !hasBackup) return null;
   return entry;
 }
 
@@ -319,7 +467,9 @@ function putCachedSrtEntry(timelineKey, meta) {
   if (!fs.existsSync(SRT_CACHE_DIR)) fs.mkdirSync(SRT_CACHE_DIR, { recursive: true });
   const cacheSrtPath = path.join(SRT_CACHE_DIR, `${k}.srt`);
   try {
-    fs.copyFileSync(meta.srtPath, cacheSrtPath);
+    if (path.resolve(meta.srtPath) !== path.resolve(cacheSrtPath)) {
+      fs.copyFileSync(meta.srtPath, cacheSrtPath);
+    }
   } catch (_) {}
   const idx = loadSrtCacheIndex();
   idx[k] = {
@@ -350,7 +500,7 @@ function collectGlossaryHintString() {
   try {
     const g = loadGlossaryStore();
     for (const r of (g.rules || [])) {
-      if (r && r.to) addTerm(r.to);
+      if (r && (r.right || r.to)) addTerm(r.right || r.to);
     }
   } catch (_) {}
   try {
@@ -808,8 +958,10 @@ const server = http.createServer(async (req, res) => {
     const agyBin = findAgyBinary();
     const hasAgyBinary = Boolean(agyBin && agyBin !== "agy" && fs.existsSync(agyBin));
     const mcp = checkMcpQuick();
+    const localVer = readLocalVersionInfo();
     sendJson(res, 200, {
       ok: true,
+      version: localVer.version,
       ready: acp.ready,
       hasAgyBinary,
       agyAvailable: Boolean(acp.ready || hasAgyBinary),
@@ -819,6 +971,28 @@ const server = http.createServer(async (req, res) => {
       sessionId: acp.sessionId,
       agyBin,
     });
+    return;
+  }
+
+  if (req.method === "GET" && urlPath === "/system/update/check") {
+    try {
+      const qs = new URLSearchParams((req.url || "").split("?")[1] || "");
+      const forceRefresh = qs.get("refresh") === "1" || qs.get("refresh") === "true";
+      const result = await checkForAppUpdate(forceRefresh);
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: String(err.message || err) });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/system/update/apply") {
+    try {
+      const result = triggerSelfUpdate();
+      sendJson(res, result.ok ? 200 : 409, result);
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: String(err.message || err) });
+    }
     return;
   }
 
@@ -1166,7 +1340,8 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && urlPath === "/local/srt_cache") {
     try {
-      const key = String(urlObj.searchParams.get("key") || "").trim();
+      const qs = new URLSearchParams((req.url || "").split("?")[1] || "");
+      const key = String(qs.get("key") || "").trim();
       const entry = getCachedSrtEntry(key);
       if (!entry) {
         sendJson(res, 200, { ok: true, hit: false });

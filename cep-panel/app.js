@@ -118,6 +118,24 @@
   const reportSheet = document.getElementById("reportSheet");
   const reportCloseBtn = document.getElementById("reportCloseBtn");
   const reportSheetTitle = document.getElementById("reportSheetTitle");
+  const brandInfo = document.getElementById("brandInfo");
+  const brandVer = document.getElementById("brandVer");
+  const updateOpenBtn = document.getElementById("updateOpenBtn");
+  const updatePillLabel = document.getElementById("updatePillLabel");
+  const updateDot = document.getElementById("updateDot");
+  const settingsUpdateBtn = document.getElementById("settingsUpdateBtn");
+  const updateDrawer = document.getElementById("updateDrawer");
+  const updateCloseBtn = document.getElementById("updateCloseBtn");
+  const updateCurrentVer = document.getElementById("updateCurrentVer");
+  const updateLatestVer = document.getElementById("updateLatestVer");
+  const updateStateBadge = document.getElementById("updateStateBadge");
+  const updateReleasedAt = document.getElementById("updateReleasedAt");
+  const updateChangelogList = document.getElementById("updateChangelogList");
+  const updateStatusBox = document.getElementById("updateStatusBox");
+  const updateStatusText = document.getElementById("updateStatusText");
+  const updateReloadBtn = document.getElementById("updateReloadBtn");
+  const updateCheckBtn = document.getElementById("updateCheckBtn");
+  const updateApplyBtn = document.getElementById("updateApplyBtn");
   const reportBadge = document.getElementById("reportBadge");
   const reportSummaryBox = document.getElementById("reportSummaryBox");
   const reportHeadline = document.getElementById("reportHeadline");
@@ -423,6 +441,16 @@
       const res = await fetch(`${BRIDGE_URL}/health`, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (data.version) {
+        const vTag = `v${String(data.version).replace(/^v/i, "")}`;
+        if (brandVer) brandVer.textContent = vTag;
+        if (brandInfo) brandInfo.title = `Antigravity ${vTag}`;
+        if (reportMeta) reportMeta.textContent = `Antigravity ${vTag}`;
+        if (updateCurrentVer) updateCurrentVer.textContent = vTag;
+        if (settingsUpdateBtn && !latestUpdateInfo?.hasUpdate) {
+          settingsUpdateBtn.textContent = `อัปเดตเวอร์ชัน (${vTag})`;
+        }
+      }
       isProAiAvailable = Boolean(data.agyAvailable ?? data.ready);
       document.body.classList.toggle("mode-free", !isProAiAvailable);
       if (!isProAiAvailable && !document.body.classList.contains("mode-toolkit")) {
@@ -2763,6 +2791,8 @@
     if (srtDrawer) srtDrawer.hidden = true;
     if (srtToggleBtn) srtToggleBtn.classList.remove("active");
     if (reportSheet) reportSheet.hidden = true;
+    if (updateDrawer) updateDrawer.hidden = true;
+    if (updateOpenBtn) updateOpenBtn.classList.remove("active");
   }
 
   function openReportSheet(state) {
@@ -4427,6 +4457,201 @@
     });
   });
 
+  // ==================== In-Panel Auto-Update ====================
+  let latestUpdateInfo = null;
+  let isUpdatingApp = false;
+
+  function renderUpdateUI(info) {
+    if (!info) return;
+    latestUpdateInfo = info;
+    const curVer = `v${String(info.currentVersion || "2.3.2").replace(/^v/i, "")}`;
+    const latVer = `v${String(info.latestVersion || info.currentVersion || "2.3.2").replace(/^v/i, "")}`;
+    if (updateCurrentVer) updateCurrentVer.textContent = curVer;
+    if (updateLatestVer) updateLatestVer.textContent = info.ok ? latVer : "เช็กไม่สำเร็จ";
+    if (updateReleasedAt) updateReleasedAt.textContent = info.releasedAt ? `ปล่อยเมื่อ ${info.releasedAt}` : "";
+
+    if (updateOpenBtn) {
+      updateOpenBtn.classList.toggle("has-update", Boolean(info.hasUpdate));
+      updateOpenBtn.title = info.hasUpdate
+        ? `มีเวอร์ชันใหม่ ${latVer} (ปัจจุบัน ${curVer}) — คลิกเพื่ออัปเดต`
+        : `เวอร์ชันปัจจุบัน ${curVer} — คลิกเพื่อเช็กอัปเดต`;
+    }
+    if (updatePillLabel) {
+      updatePillLabel.textContent = info.hasUpdate ? `อัปเดต ${latVer}` : "อัปเดต";
+    }
+    if (updateDot) {
+      updateDot.hidden = !info.hasUpdate;
+    }
+    if (settingsUpdateBtn) {
+      settingsUpdateBtn.textContent = info.hasUpdate
+        ? `อัปเดตเป็น ${latVer} (มีเวอร์ชันใหม่!)`
+        : `อัปเดตเวอร์ชัน (${curVer})`;
+    }
+
+    if (updateStateBadge) {
+      updateStateBadge.className = "update-state-badge";
+      if (!info.ok) {
+        updateStateBadge.classList.add("error");
+        updateStateBadge.textContent = `เช็กไม่สำเร็จ: ${info.error || "ไม่มีอินเทอร์เน็ต"}`;
+      } else if (info.hasUpdate) {
+        updateStateBadge.classList.add("available");
+        updateStateBadge.textContent = `มีเวอร์ชันใหม่พร้อมอัปเดต (${latVer})`;
+      } else {
+        updateStateBadge.classList.add("latest");
+        updateStateBadge.textContent = "เป็นเวอร์ชันล่าสุดแล้ว";
+      }
+    }
+
+    if (updateChangelogList) {
+      updateChangelogList.innerHTML = "";
+      const items = Array.isArray(info.changelog) && info.changelog.length
+        ? info.changelog
+        : [info.hasUpdate ? "ปรับปรุงความเสถียรและเพิ่มฟีเจอร์ล่าสุดจาก GitHub" : "ไม่มีรายการเปลี่ยนแปลงเพิ่มเติม"];
+      items.forEach((txt) => {
+        const li = document.createElement("li");
+        li.textContent = txt;
+        updateChangelogList.appendChild(li);
+      });
+    }
+
+    if (updateApplyBtn && !isUpdatingApp) {
+      updateApplyBtn.disabled = false;
+      updateApplyBtn.textContent = info.hasUpdate
+        ? `อัปเดตเป็น ${latVer} (1-Click)`
+        : "ดึงโค้ดล่าสุดซ้ำ (1-Click)";
+    }
+  }
+
+  async function checkAppUpdate(forceRefresh = false, silent = false) {
+    if (!silent && updateStateBadge) {
+      updateStateBadge.className = "update-state-badge";
+      updateStateBadge.textContent = "กำลังตรวจสอบจาก GitHub...";
+    }
+    if (!silent && updateCheckBtn) updateCheckBtn.disabled = true;
+    try {
+      const qs = forceRefresh ? "?refresh=1" : "";
+      const res = await fetch(`${BRIDGE_URL}/system/update/check${qs}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      renderUpdateUI(data);
+      return data;
+    } catch (e) {
+      if (!silent) {
+        renderUpdateUI({
+          ok: false,
+          currentVersion: (brandVer?.textContent || "2.3.2").replace(/^v/i, ""),
+          latestVersion: "",
+          hasUpdate: false,
+          error: e.message || "เชื่อมต่อ Bridge ไม่ได้",
+        });
+      }
+      return null;
+    } finally {
+      if (!silent && updateCheckBtn) updateCheckBtn.disabled = false;
+    }
+  }
+
+  async function waitForBridgeRestart(prevVersion) {
+    const startTs = Date.now();
+    let sawOffline = false;
+    // Wait 2.5s first so update.bat has time to stop old bridge & start pulling
+    await new Promise((r) => setTimeout(r, 2500));
+    while (Date.now() - startTs < 75000) {
+      try {
+        const res = await fetch(`${BRIDGE_URL}/health`, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          const newVer = String(data.version || "");
+          if (sawOffline || (newVer && prevVersion && newVer !== prevVersion) || Date.now() - startTs > 12000) {
+            return { ok: true, version: newVer };
+          }
+        }
+      } catch (_) {
+        sawOffline = true;
+        if (updateStatusText) {
+          updateStatusText.textContent = "2/3 กำลังติดตั้งไฟล์ใหม่และรีสตาร์ท Bridge Server...";
+        }
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    return { ok: false };
+  }
+
+  async function applyAppUpdate() {
+    if (isUpdatingApp) return;
+    isUpdatingApp = true;
+    const prevVer = latestUpdateInfo?.currentVersion || "";
+    if (updateApplyBtn) {
+      updateApplyBtn.disabled = true;
+      updateApplyBtn.textContent = "กำลังอัปเดต...";
+    }
+    if (updateCheckBtn) updateCheckBtn.disabled = true;
+    if (updateStatusBox) updateStatusBox.hidden = false;
+    if (updateReloadBtn) updateReloadBtn.hidden = true;
+    if (updateStatusText) {
+      updateStatusText.textContent = "1/3 กำลังสั่งดาวน์โหลดเวอร์ชันล่าสุดจาก GitHub...";
+    }
+
+    try {
+      const res = await fetch(`${BRIDGE_URL}/system/update/apply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      if (updateStatusText) {
+        updateStatusText.textContent = "2/3 กำลังดาวน์โหลดโค้ดใหม่ + Deploy Panel + รีสตาร์ท Bridge...";
+      }
+      const waitRes = await waitForBridgeRestart(prevVer);
+      if (waitRes.ok) {
+        const vShow = waitRes.version ? ` v${waitRes.version}` : "";
+        if (updateStatusText) {
+          updateStatusText.textContent = `3/3 อัปเดต${vShow} สำเร็จแล้ว!\nกดปุ่มด้านล่างเพื่อรีโหลดหน้า Panel เป็นเวอร์ชันใหม่ทันที`;
+        }
+        if (updateReloadBtn) updateReloadBtn.hidden = false;
+        await checkBridgeHealth();
+        await checkAppUpdate(true, true);
+      } else {
+        if (updateStatusText) {
+          updateStatusText.textContent = "อัปเดตใช้เวลานานกว่าปกติ — ลองเช็กหน้าต่าง Bridge Server หรือกดรีโหลดหน้า Panel อีกครั้งครับ";
+        }
+        if (updateReloadBtn) updateReloadBtn.hidden = false;
+      }
+    } catch (e) {
+      if (updateStatusText) {
+        updateStatusText.textContent = `อัปเดตไม่สำเร็จ: ${e.message || e}\nสามารถดับเบิลคลิก update.bat ในโฟลเดอร์โปรเจกต์แทนได้ครับ`;
+      }
+    } finally {
+      isUpdatingApp = false;
+      if (updateApplyBtn) {
+        updateApplyBtn.disabled = false;
+        updateApplyBtn.textContent = "อัปเดตทันที (1-Click)";
+      }
+      if (updateCheckBtn) updateCheckBtn.disabled = false;
+    }
+  }
+
+  function openUpdateSheet() {
+    if (!updateDrawer) return;
+    const willShow = updateDrawer.hidden;
+    closeAllDrawers();
+    updateDrawer.hidden = !willShow;
+    if (updateOpenBtn) updateOpenBtn.classList.toggle("active", willShow);
+    if (willShow) {
+      checkAppUpdate(true, false);
+    }
+  }
+
+  if (updateOpenBtn) updateOpenBtn.addEventListener("click", openUpdateSheet);
+  if (settingsUpdateBtn) settingsUpdateBtn.addEventListener("click", openUpdateSheet);
+  if (updateCloseBtn) updateCloseBtn.addEventListener("click", () => closeAllDrawers());
+  if (updateCheckBtn) updateCheckBtn.addEventListener("click", () => checkAppUpdate(true, false));
+  if (updateApplyBtn) updateApplyBtn.addEventListener("click", applyAppUpdate);
+  if (updateReloadBtn) updateReloadBtn.addEventListener("click", () => window.location.reload());
+
   // Init
   populateEditSettingsUI();
   updateSessionTokenUI();
@@ -4435,4 +4660,6 @@
   loadGlossaryFromBridge();
   reloadHostExtendScript().finally(() => refreshPremiereContext());
   setInterval(checkBridgeHealth, 8000);
+  setTimeout(() => checkAppUpdate(false, true), 2500);
+  setInterval(() => checkAppUpdate(false, true), 30 * 60 * 1000);
 })();
